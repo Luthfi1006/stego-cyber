@@ -724,11 +724,49 @@ def decode(
     stego = _img_from_file(stego_bytes)
 
     ecc_stats = {"detected": 0, "corrected": 0, "residual": 0, "success": True}
+    used_mode = mode
+    auto_switched = False
 
+    # First attempt with selected mode
     if mode == "robust":
         raw, ecc_stats = robust_decode(stego)
     else:
         raw = lsb_decode(stego)
+
+    # Fallback: if no payload extracted and no key provided (to avoid auth confusion),
+    # try the other mode once. This helps when user selects wrong mode in UI.
+    if len(raw) == 0 and not key:
+        if mode == "robust":
+            try:
+                raw_fallback = lsb_decode(stego)
+                if len(raw_fallback) > 0:
+                    raw = raw_fallback
+                    used_mode = "lsb"
+                    auto_switched = True
+            except Exception:
+                pass
+        else:  # mode == "lsb"
+            try:
+                raw_fallback, ecc_stats_fb = robust_decode(stego)
+                if len(raw_fallback) > 0:
+                    raw = raw_fallback
+                    ecc_stats = ecc_stats_fb
+                    used_mode = "robust"
+                    auto_switched = True
+            except Exception:
+                pass
+
+    if len(raw) == 0:
+        return {
+            "extracted_message": "",
+            "ecc_stats": ecc_stats,
+            "status": "fail",
+            "error": (
+                "Pesan tidak ditemukan (payload 0 bytes). "
+                "Kemungkinan penyebab: (1) Salah memilih Mode (pastikan memilih LSB atau Robust sesuai saat Encode), "
+                "(2) Gambar ini di-encode sebelum perbaikan engine, silakan lakukan Encode ulang pada gambar cover lalu Download Stego-PNG yang baru."
+            ),
+        }
 
     if key:
         try:
