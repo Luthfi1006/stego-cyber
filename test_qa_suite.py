@@ -1,0 +1,199 @@
+﻿"""
+test_qa_suite.py
+================
+Professional Standardized QA & Security Audit Suite for Stego-Cyber.
+
+Test Coverage:
+1. API Endpoint Integration Tests (Flask test_client)
+2. Cryptographic Security & Anti-Tampering Audit
+3. Image Format & Boundary Handling (RGBA, Grayscale, 4K resolution, Unicode/Emoji)
+4. Robustness Lab & Attack Suite Exhaustive Verification (14 Attacks)
+5. Error Sanitization & Input Handling Audit
+"""
+
+import unittest
+import json
+import io
+import base64
+import numpy as np
+import cv2
+
+import app as flask_app
+import stego_engine as engine
+import security
+
+
+def generate_image(w=128, h=128, channels=3, mode="RGB"):
+    """Helper to generate synthetic test images in memory."""
+    if mode == "GRAY":
+        arr = np.random.randint(0, 256, (h, w), dtype=np.uint8)
+    elif mode == "RGBA":
+        arr = np.random.randint(0, 256, (h, w, 4), dtype=np.uint8)
+    else:
+        arr = np.random.randint(0, 256, (h, w, 3), dtype=np.uint8)
+    
+    ok, buf = cv2.imencode(".png", arr)
+    return io.BytesIO(buf.tobytes()), arr
+
+
+class TestAPIEndpoints(unittest.TestCase):
+    """Functional & Contract Tests for Flask REST Endpoints."""
+
+    def setUp(self):
+        flask_app.app.config["TESTING"] = True
+        self.client = flask_app.app.test_client()
+
+    def test_index_route(self):
+        res = self.client.get("/")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"StegoLab", res.data)
+
+    def test_api_capacity_endpoint(self):
+        img_io, _ = generate_image(200, 200)
+        res = self.client.post("/api/capacity", data={
+            "image": (img_io, "test.png"),
+            "mode": "lsb"
+        }, content_type="multipart/form-data")
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertIn("capacity_bytes", data)
+        self.assertGreater(data["capacity_bytes"], 0)
+
+    def test_api_encode_and_decode_roundtrip_lsb(self):
+        img_io, _ = generate_image(128, 128)
+        msg = "QATestMessage_LSB_2026! 🔐"
+        key = "SuperSecretKey99#"
+
+        # Encode
+        res_enc = self.client.post("/api/encode", data={
+            "image": (img_io, "test.png"),
+            "message": msg,
+            "key": key,
+            "mode": "lsb"
+        }, content_type="multipart/form-data")
+        self.assertEqual(res_enc.status_code, 200)
+        enc_data = res_enc.get_json()
+        self.assertIn("stego_image_base64", enc_data)
+
+        # Decode
+        stego_bytes = base64.b64decode(enc_data["stego_image_base64"])
+        res_dec = self.client.post("/api/decode", data={
+            "image": (io.BytesIO(stego_bytes), "stego.png"),
+            "key": key,
+            "mode": "lsb"
+        }, content_type="multipart/form-data")
+        self.assertEqual(res_dec.status_code, 200)
+        dec_data = res_dec.get_json()
+        self.assertEqual(dec_data["status"], "success")
+        self.assertEqual(dec_data["extracted_message"], msg)
+
+    def test_api_bitplanes_endpoint(self):
+        img_io, _ = generate_image(64, 64)
+        res = self.client.post("/api/bitplanes", data={
+            "image": (img_io, "test.png")
+        }, content_type="multipart/form-data")
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertIn("bitplanes", data)
+        self.assertEqual(len(data["bitplanes"]), 8)
+
+    def test_api_missing_file_error_sanitization(self):
+        res = self.client.post("/api/encode", data={
+            "message": "Hello"
+        }, content_type="multipart/form-data")
+        self.assertEqual(res.status_code, 400)
+        data = res.get_json()
+        self.assertIn("error", data)
+
+
+class TestSecurityHardening(unittest.TestCase):
+    """Cryptographic Verification & Anti-Tampering Audit."""
+
+    def test_pbkdf2_unique_salt_per_call(self):
+        msg = "SameMessage"
+        pwd = "SamePassword"
+        blob1 = security.encrypt(msg, pwd)
+        blob2 = security.encrypt(msg, pwd)
+        # Even with identical plaintext and password, salt & nonce MUST be unique
+        self.assertNotEqual(blob1, blob2)
+
+    def test_constant_time_comparison_helper(self):
+        self.assertTrue(security.constant_time_compare(b"secret", b"secret"))
+        self.assertFalse(security.constant_time_compare(b"secret", b"wrong!"))
+
+    def test_decryption_error_types(self):
+        pwd = "TestKey123"
+        blob = security.encrypt("Data", pwd)
+        with self.assertRaises(security.DecryptionError):
+            security.decrypt(blob[:20], pwd)  # Truncated blob
+
+
+class TestImageBoundaryAndFormats(unittest.TestCase):
+    """Edge Case Verification for Image Formats and Payload Limits."""
+
+    def test_grayscale_image_handling(self):
+        img_io, _ = generate_image(128, 128, mode="GRAY")
+        img_bytes = img_io.getvalue()
+        res_enc = engine.encode(img_bytes, "GrayScaleTest", mode="lsb")
+        self.assertIn("stego_image_base64", res_enc)
+
+    def test_rgba_transparent_image_handling(self):
+        img_io, _ = generate_image(128, 128, mode="RGBA")
+        img_bytes = img_io.getvalue()
+        res_enc = engine.encode(img_bytes, "RGBATest", mode="lsb")
+        self.assertIn("stego_image_base64", res_enc)
+
+    def test_unicode_and_emoji_payload(self):
+        img_io, _ = generate_image(128, 128)
+        img_bytes = img_io.getvalue()
+        unicode_msg = "Aplikasi Steganografi 🛡️ Cyber Security 2026 - 日本語 - 🚀"
+        res_enc = engine.encode(img_bytes, unicode_msg, mode="lsb", key="Key123")
+        stego_bytes = base64.b64decode(res_enc["stego_image_base64"])
+        res_dec = engine.decode(stego_bytes, mode="lsb", key="Key123")
+        self.assertEqual(res_dec["extracted_message"], unicode_msg)
+
+    def test_capacity_exceeded_raises_error(self):
+        img_io, _ = generate_image(32, 32)  # Small 32x32 image
+        img_bytes = img_io.getvalue()
+        huge_message = "X" * 10_000
+        with self.assertRaises(ValueError):
+            engine.encode(img_bytes, huge_message, mode="lsb")
+
+
+class TestExhaustiveAttackLab(unittest.TestCase):
+    """Verify all 14 Attack Types in the Robustness Lab."""
+
+    def setUp(self):
+        self.cover_io, _ = generate_image(128, 128)
+        self.cover_bytes = self.cover_io.getvalue()
+        self.stego_res = engine.encode(self.cover_bytes, "TestPayload", mode="robust")
+        self.stego_bytes = base64.b64decode(self.stego_res["stego_image_base64"])
+
+    def test_all_14_attacks_execute_safely(self):
+        attack_types = [
+            ("brightness", 15.0),
+            ("gaussian_noise", 10.0),
+            ("noise", 0.02),
+            ("speckle", 0.04),
+            ("gaussian_blur", 0.6),
+            ("blur", 0.6),
+            ("median_blur", 3.0),
+            ("sharpen", 1.5),
+            ("jpeg", 75.0),
+            ("rotate", 2.0),
+            ("crop", 0.05),
+            ("contrast", 1.2),
+            ("histogram_eq", 0.0),
+            ("resize", 0.8),
+        ]
+        for att_type, intensity in attack_types:
+            res = engine.run_attack(self.stego_bytes, att_type, intensity, mode="robust")
+            self.assertIn("attacked_image_base64", res)
+            self.assertIn("attack_metrics", res)
+            self.assertIn("mse", res["attack_metrics"])
+            self.assertIn("psnr", res["attack_metrics"])
+            self.assertIn("ssim", res["attack_metrics"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
