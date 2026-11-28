@@ -56,6 +56,8 @@ def derive_key(
     salt: bytes,
     iterations: int = PBKDF2_ITERATIONS,
 ) -> bytes:
+    if not isinstance(password, str):
+        raise TypeError("password must be a string")
     """Derive a 32-byte AES key from *password* and *salt* via PBKDF2.
 
     PBKDF2-HMAC-SHA256 with a high iteration count slows down brute-force and
@@ -79,6 +81,8 @@ def encrypt(plaintext: str, password: str) -> bytes:
 
     Returns a self-contained blob ``salt || nonce || ciphertext || tag``.
     """
+    if not isinstance(password, str):
+        raise TypeError("password must be a string")
     if not password:
         raise ValueError("password must be a non-empty string")
 
@@ -98,6 +102,8 @@ def decrypt(blob: bytes, password: str) -> str:
     Raises :class:`DecryptionError` if the password is wrong or the data has
     been tampered with (GCM tag mismatch). Never returns garbage silently.
     """
+    if not isinstance(password, str):
+        raise TypeError("password must be a string")
     if not password:
         raise ValueError("password must be a non-empty string")
     if not isinstance(blob, (bytes, bytearray)):

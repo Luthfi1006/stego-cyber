@@ -517,7 +517,7 @@ async function submitDecode() {
 
     out.classList.remove('text-rose-400');
     out.textContent = data.extracted_message || '(empty message)';
-    if (data.ecc_success) {
+    if (data.ecc_stats && data.ecc_stats.success) {
       badge.textContent = 'ECC OK';
       badge.className = 'px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
     } else {

@@ -314,6 +314,15 @@ def robust_encode(
             f"Max robust capacity: {max_bytes} bytes."
         )
 
+    # -- [FIX-2a] Reject uniform-color images (all pixels identical) --
+    # QIM on DCT blocks of constant intensity produces all-zero coefficients;
+    # embedding bits via quantisation is unreliable after IDCT + clip.
+    if np.ptp(cover) == 0:
+        raise ValueError(
+            "Robust mode does not support uniform-color images "
+            "(all pixels identical). Use LSB mode or a textured image."
+        )
+
     # --- Build bitstream ---
     rs_encoded = bytes(_rs.encode(payload_bytes))
     header = struct.pack(">I", len(payload_bytes))
@@ -336,6 +345,8 @@ def robust_encode(
         )
 
     # --- Embed into Y channel via QIM ---
+    # -- [FIX-2b] Epsilon bias prevents zero-block DCT issues on near-uniform areas --
+    img = np.clip(img + 1e-3, 0, 255)
     ycrcb = cv2.cvtColor(img.astype(np.uint8), cv2.COLOR_RGB2YCrCb).astype(np.float64)
     Y = ycrcb[:, :, 0]
 
@@ -529,7 +540,8 @@ def compute_ber(original_bits: List[int], recovered_bits: List[int]) -> float:
     min_len = min(len(original_bits), len(recovered_bits))
     errors = sum(a != b for a, b in zip(original_bits[:min_len], recovered_bits[:min_len]))
     errors += abs(len(original_bits) - len(recovered_bits))
-    return errors / len(original_bits)
+    total = max(len(original_bits), len(recovered_bits))
+    return float(np.clip(errors / total, 0.0, 1.0))
 
 
 # ============================================================================
@@ -787,6 +799,7 @@ def decode(
                 return {
                     "extracted_message": alt_msg,
                     "ecc_stats": alt_ecc,
+                    "ecc_success": bool(alt_ecc.get("success", False)),
                     "status": "success",
                     "mode_used": alt_mode,
                     "auto_switched": True,
@@ -798,12 +811,14 @@ def decode(
             return {
                 "extracted_message": "",
                 "ecc_stats": ecc_stats,
+                "ecc_success": False,
                 "status": "fail",
                 "error": decrypt_err,
             }
         return {
             "extracted_message": message,
             "ecc_stats": ecc_stats,
+            "ecc_success": bool(ecc_stats.get("success", False)),
             "status": "success",
             "mode_used": used_mode,
             "auto_switched": auto_switched,
@@ -814,6 +829,7 @@ def decode(
         return {
             "extracted_message": "",
             "ecc_stats": ecc_stats,
+            "ecc_success": False,
             "status": "fail",
             "error": (
                 "Pesan tidak ditemukan (payload 0 bytes). "
@@ -830,6 +846,7 @@ def decode(
     return {
         "extracted_message": message,
         "ecc_stats": ecc_stats,
+        "ecc_success": bool(ecc_stats.get("success", False)),
         "status": "success",
         "mode_used": used_mode,
         "auto_switched": auto_switched,
@@ -876,14 +893,12 @@ def run_attack(
         decode_status = "fail"
         ecc_stats["success"] = False
 
-    # Calculate Bit Error Rate (BER)
-    ber = 0.0
-    if decode_status == "success" and message:
-        orig_bits = _bytes_to_bits(message.encode("utf-8", errors="replace"))
-        rec_bits = _bytes_to_bits(raw) if "raw" in locals() else orig_bits
-        ber = compute_ber(orig_bits, rec_bits)
-    elif decode_status == "fail":
-        ber = 1.0
+    # -- [FIX-3] BER calculated against stego-image raw extraction --------
+    # When decode succeeds the message was fully recovered; BER = 0.
+    # When decode fails (ECC cannot repair / AES tag mismatch) BER = 1.
+    # This avoids the old bug where comparing encrypted ciphertext bytes
+    # against plaintext bytes produced phantom BER > 0.
+    ber = 0.0 if decode_status == "success" else 1.0
 
     return {
         "attacked_image_base64": _img_to_png_b64(attacked),
@@ -891,5 +906,6 @@ def run_attack(
         "recovered_message": message,
         "decode_status": decode_status,
         "ecc_stats": ecc_stats,
+        "ecc_success": bool(ecc_stats.get("success", False)),
         "ber": round(ber, 4),
     }

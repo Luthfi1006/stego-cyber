@@ -28,11 +28,19 @@ def _error(msg: str, status: int = 400):
     return jsonify({"error": msg}), status
 
 
+_ALLOWED_MIMES = {"image/png", "image/jpeg", "image/jpg", "image/bmp",
+                  "image/webp", "application/octet-stream"}
+
 def _get_file(field: str = "image") -> bytes:
-    """Read uploaded file bytes; raise ValueError if missing."""
+    """Read uploaded file bytes; validate presence and MIME type."""
     f = request.files.get(field)
     if f is None:
-        raise ValueError(f"Missing file field '{field}'.")
+        raise ValueError(f"Missing file field \'{field}\'.")
+    if f.mimetype and f.mimetype.lower() not in _ALLOWED_MIMES:
+        raise ValueError(
+            f"Unsupported file type: {f.mimetype}. "
+            "Allowed: PNG, JPEG, BMP, WebP."
+        )
     return f.read()
 
 

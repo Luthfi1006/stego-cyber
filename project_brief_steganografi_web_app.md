@@ -86,7 +86,7 @@ Bangun aplikasi web **lokal (localhost)** bertema **Steganografi Citra Digital**
 **Fokus:** Standarisasi pengujian menyeluruh (Unit Test, Integration Test, Robustness Attack Test, Anti-Freeze Audit).
 - **T.1 Unit Tests (Crypto & Engine):** \	est_phase1.py\ (16 test case) mencakup AES-256-GCM roundtrip, wrong password rejection, tampered tag detection, LSB roundtrip, DCT roundtrip, PSNR/SSIM.
 - **T.2 QA & Integration Suite:** \	est_qa_suite.py\ (15 test case) mencakup edge cases, unkeyed decode, robust attack survival, auto-fallback, dan anti-freeze header corruption.
-- **T.3 Hasil Eksekusi:** **31 dari 31 test case LULUS 100%** dengan waktu eksekusi < 1.5 detik.
+- **T.3 Hasil Eksekusi:** **36 dari 36 test case LULUS 100%** dengan waktu eksekusi < 1.5 detik.
 - **Status: SELESAI (100% PASSING)**
 
 ---
@@ -106,7 +106,7 @@ Bangun aplikasi web **lokal (localhost)** bertema **Steganografi Citra Digital**
 | AT-09 | Robust lolos uji Brightness change ±15 | ✅ PASS |
 | AT-10 | LSB gagal pada distorsi (fragile baseline) | ✅ PASS |
 | AT-11 | Auto-fallback mode aktif saat pemilihan domain keliru | ✅ PASS |
-| AT-12 | Seluruh test suite (31/31) passing 100% | ✅ PASS |
+| AT-12 | Seluruh test suite (36/36) passing 100% | ✅ PASS |
 
 ---
 

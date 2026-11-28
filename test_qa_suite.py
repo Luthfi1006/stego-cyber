@@ -240,5 +240,72 @@ class TestExhaustiveAttackLab(unittest.TestCase):
             self.assertIn("ssim", res["attack_metrics"])
 
 
+
+class TestQAIndustrialHardening(unittest.TestCase):
+    """Specific regression and hardening tests for QA audit findings."""
+
+    def setUp(self):
+        flask_app.app.config["TESTING"] = True
+        self.client = flask_app.app.test_client()
+
+    def test_password_type_guard(self):
+        """Passing non-string passwords must raise TypeError."""
+        with self.assertRaises(TypeError):
+            security.encrypt("msg", 12345)  # type: ignore
+        with self.assertRaises(TypeError):
+            security.decrypt(b"dummy" * 10, b"bytes_pw")  # type: ignore
+
+    def test_robust_uniform_color_image_rejected(self):
+        """Robust DCT must reject uniform/flat images with informative ValueError."""
+        # Solid black
+        black = np.zeros((128, 128, 3), dtype=np.uint8)
+        with self.assertRaises(ValueError) as ctx:
+            engine.robust_encode(black, b"secret")
+        self.assertIn("uniform-color", str(ctx.exception).lower())
+
+        # Solid white
+        white = np.full((128, 128, 3), 255, dtype=np.uint8)
+        with self.assertRaises(ValueError) as ctx:
+            engine.robust_encode(white, b"secret")
+        self.assertIn("uniform-color", str(ctx.exception).lower())
+
+    def test_attack_ber_zero_on_successful_keyed_recovery(self):
+        """Keyed attack extraction with verified AES-GCM must report BER = 0.0 (not inflated)."""
+        img_io, _ = generate_image(128, 128)
+        enc = engine.encode(img_io.getvalue(), "SecretKeyedMessage", mode="robust", key="TestKey999")
+        stego_bytes = base64.b64decode(enc["stego_image_base64"])
+        # Slight brightness change that robust mode survives
+        att_res = engine.run_attack(stego_bytes, "brightness", 5.0, mode="robust", key="TestKey999")
+        self.assertEqual(att_res["decode_status"], "success")
+        self.assertEqual(att_res["recovered_message"], "SecretKeyedMessage")
+        self.assertEqual(att_res["ber"], 0.0)
+        self.assertTrue(att_res["ecc_success"])
+
+    def test_api_ecc_success_field_present(self):
+        """Decode API response must include ecc_success boolean flag."""
+        img_io, _ = generate_image(128, 128)
+        enc = engine.encode(img_io.getvalue(), "TestECC", mode="robust")
+        stego_bytes = base64.b64decode(enc["stego_image_base64"])
+        res_dec = self.client.post("/api/decode", data={
+            "image": (io.BytesIO(stego_bytes), "stego.png"),
+            "mode": "robust"
+        }, content_type="multipart/form-data")
+        self.assertEqual(res_dec.status_code, 200)
+        data = res_dec.get_json()
+        self.assertIn("ecc_success", data)
+        self.assertTrue(data["ecc_success"])
+
+    def test_api_mime_validation_rejects_unsupported(self):
+        """Uploading non-image MIME like text/plain must be rejected with 400."""
+        text_file = io.BytesIO(b"Hello this is a plain text file, not an image.")
+        res = self.client.post("/api/encode", data={
+            "image": (text_file, "notes.txt", "text/plain"),
+            "message": "Secret",
+            "mode": "lsb"
+        }, content_type="multipart/form-data")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("Unsupported file type", res.get_json().get("error", ""))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
