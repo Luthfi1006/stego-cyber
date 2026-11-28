@@ -138,10 +138,12 @@ $$\text{Stego Image} \xrightarrow{\text{LSB / DCT Extract}} \text{Raw Bitstream}
 stego-cyber/
 ├── .gitignore                          # Filter file temporary & cache Python
 ├── README.md                           # Dokumentasi komprehensif proyek
-├── project_brief_steganografi_web_app.md# Dokumen spesifikasi teknis (v2.0)
+├── project_brief_steganografi_web_app.md# Dokumen spesifikasi teknis (v2.2)
 ├── requirements.txt                    # Daftar dependensi pustaka Python
 ├── app.py                              # Server Flask & routing API
-├── stego_engine.py                     # Inti algoritma steganografi & kriptografi
+├── security.py                         # Modul kriptografi AES-256-GCM + PBKDF2
+├── stego_engine.py                     # Inti steganografi (LSB, DCT-QIM, RS-ECC)
+├── test_phase1.py                      # 16 unit tests (crypto, LSB, DCT, attacks)
 ├── templates/
 │   └── index.html                      # Tampilan utama web UI (Single-Page App)
 └── static/
@@ -191,6 +193,64 @@ Setelah server aktif, buka peramban dan akses:
 ```
 http://127.0.0.1:5000
 ```
+
+### 6. Jalankan Unit Test (Opsional)
+```bash
+python test_phase1.py
+```
+Jika semua berjalan dengan benar, output yang diharapkan:
+```
+Ran 16 tests in 0.6s
+
+OK
+```
+
+---
+
+## 📖 Panduan Penggunaan Fitur (Untuk Anggota Tim)
+
+Setelah server berjalan di `http://127.0.0.1:5000`, antarmuka web akan menampilkan **4 tab utama** yang dapat diklik:
+
+### Tab 1: Encode (Penyisipan Pesan)
+1. **Upload gambar cover** (drag-and-drop atau klik area upload). Format: PNG, JPG, BMP.
+2. **Ketik pesan rahasia** di kolom teks yang tersedia.
+3. **Pilih mode steganografi:**
+   - **LSB Spatial Mode** — kapasitas besar, namun rapuh terhadap kompresi.
+   - **Robust DCT+ECC Mode** — kapasitas lebih kecil, namun tahan serangan JPEG/blur/noise.
+4. **Isi Stego-Key / Password** (opsional). Jika diisi, pesan akan dienkripsi dengan AES-256-GCM sebelum disisipkan.
+5. Klik tombol **Encode & Embed**.
+6. Setelah selesai, hasil yang ditampilkan:
+   - **Stego-Image preview** (gambar yang sudah berisi pesan tersembunyi).
+   - **Metrik kualitas** (MSE, PSNR, SSIM) — membuktikan gambar masih terlihat identik.
+   - **Tombol Download Stego-PNG** — klik untuk mengunduh gambar stego.
+   - **Step-by-Step Bit Animator** — visualisasi 4 tahap proses penyisipan bit.
+
+### Tab 2: Decode (Pengambilan Pesan)
+1. **Upload gambar stego-PNG** yang diunduh dari Tab Encode.
+2. **Pilih mode yang sama** seperti saat Encode (LSB atau Robust).
+3. **Masukkan password yang sama** (jika saat Encode menggunakan password).
+4. Klik **Extract Secret Payload**.
+5. Pesan rahasia akan muncul beserta status verifikasi dan statistik ECC (jika mode Robust).
+
+> **Penting:** Mode dan password saat Decode **harus sama persis** dengan saat Encode. Jika berbeda, pesan tidak dapat diekstrak.
+
+### Tab 3: Bitplane Viewer
+1. **Upload gambar** (cover atau stego).
+2. Otomatis menampilkan **8 lapisan bitplane** (Bitplane 0 s/d 7).
+3. Bitplane 0 (LSB) terlihat seperti noise acak — inilah tempat data tersembunyi disembunyikan.
+4. Bitplane 7 (MSB) terlihat seperti kontur gambar asli — menunjukkan informasi visual utama.
+
+### Tab 4: Robustness Lab (Simulasi Serangan)
+1. **Upload gambar stego-PNG** yang sudah berisi pesan tersembunyi.
+2. **Pilih jenis serangan** dari dropdown: Brightness, Gaussian Noise, Salt & Pepper, Gaussian Blur, Median Blur, Sharpen, JPEG Compression, Rotate, Crop, Contrast, Histogram Equalization, Resize.
+3. **Atur intensitas serangan** menggunakan slider.
+4. **Pilih mode dan masukkan password** (opsional) agar sistem dapat mencoba mengekstrak pesan setelah diserang.
+5. Klik **Run Attack Simulation**.
+6. Hasil yang ditampilkan:
+   - **Gambar yang sudah diserang** (visual perbandingan).
+   - **Metrik kerusakan** (MSE, PSNR, SSIM antara gambar stego sebelum dan sesudah serangan).
+   - **Status pemulihan pesan** — apakah pesan masih bisa diekstrak atau sudah rusak.
+   - **Statistik ECC** (jika mode Robust) — jumlah byte yang terdeteksi dan dipulihkan oleh Reed-Solomon.
 
 ---
 
