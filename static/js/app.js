@@ -205,41 +205,61 @@ function clearAttackImage(e) {
 // ---------------------------------------------------------------------------
 //  Attack Slider Config
 // ---------------------------------------------------------------------------
+// Attack slider configurations in human-friendly display units.
+// `toEngine` converts the slider value into the exact unit expected by stego_engine.attack_*.
+const ATTACK_CONFIGS = {
+  brightness:        { min: -50, max: 50,  step: 1,   val: 10,  label: 'Brightness Delta:', toEngine: v => v },
+  gaussian_noise:    { min: 0,   max: 30,  step: 1,   val: 5,   label: 'Noise Sigma:',      toEngine: v => v },
+  noise:             { min: 0,   max: 20,  step: 1,   val: 2,   label: 'Impulse Noise:',    toEngine: v => v / 100 },
+  speckle:           { min: 0,   max: 20,  step: 1,   val: 4,   label: 'Speckle Variance:', toEngine: v => v / 100 },
+  gaussian_blur:     { min: 0,   max: 5,   step: 0.1, val: 0.6, label: 'Blur Sigma:',       toEngine: v => v },
+  blur:              { min: 0,   max: 5,   step: 0.1, val: 0.6, label: 'Blur Sigma:',       toEngine: v => v },
+  median_blur:       { min: 3,   max: 15,  step: 2,   val: 3,   label: 'Median Kernel:',    toEngine: v => v },
+  sharpen:           { min: 0,   max: 3,   step: 0.1, val: 1.0, label: 'Sharpen Amount:',   toEngine: v => v },
+  jpeg:              { min: 10,  max: 95,  step: 1,   val: 75,  label: 'JPEG Quality:',     toEngine: v => v },
+  rotate:            { min: -45, max: 45,  step: 1,   val: 5,   label: 'Rotation Angle:',   toEngine: v => v },
+  crop:              { min: 1,   max: 40,  step: 1,   val: 10,  label: 'Crop Edge:',        toEngine: v => v / 100 },
+  contrast:          { min: 50,  max: 200, step: 1,   val: 120, label: 'Contrast Factor:',  toEngine: v => v / 100 },
+  histogram_eq:      { min: 0,   max: 1,   step: 1,   val: 0,   label: 'No Parameter:',     toEngine: v => v },
+  resize:            { min: 10,  max: 100, step: 1,   val: 80,  label: 'Scale:',            toEngine: v => v / 100 }
+};
+
+function getAttackConfig(type) {
+  return ATTACK_CONFIGS[type] || ATTACK_CONFIGS.brightness;
+}
+
+function formatAttackValue(type, raw) {
+  const c = getAttackConfig(type);
+  const v = parseFloat(raw);
+  if (type === 'resize') return `${v}%`;
+  if (type === 'noise' || type === 'speckle' || type === 'crop') return `${v}%`;
+  if (type === 'contrast') return `${(v / 100).toFixed(2)}x`;
+  if (type === 'median_blur') return `${v} px`;
+  return `${v}`;
+}
+
 function updateAttackSliders() {
   const type = document.getElementById('attack-type').value;
   const slider = document.getElementById('attack-intensity');
   const label = document.getElementById('attack-intensity-label');
   const valEl = document.getElementById('attack-intensity-val');
 
-  const configs = {
-    brightness: { min: -100, max: 100, step: 1, val: 15, label: 'Delta:' },
-    noise: { min: 0, max: 50, step: 1, val: 5, label: 'Noise %:' },
-    blur: { min: 1, max: 10, step: 0.5, val: 1.5, label: 'Sigma:' },
-    jpeg: { min: 1, max: 100, step: 1, val: 50, label: 'Quality:' },
-    rotate: { min: -45, max: 45, step: 1, val: 5, label: 'Degrees:' },
-    crop: { min: 1, max: 40, step: 1, val: 10, label: 'Edge %:' },
-  };
-
-  const c = configs[type] || configs.brightness;
+  const c = getAttackConfig(type);
   slider.min = c.min;
   slider.max = c.max;
   slider.step = c.step;
   slider.value = c.val;
   label.textContent = c.label;
 
-  // noise & crop intensity is fraction => convert for display
-  if (type === 'noise' || type === 'crop') {
-    valEl.textContent = `${c.val}%`;
-  } else {
-    valEl.textContent = c.val;
-  }
+  const noParam = (type === 'histogram_eq');
+  slider.disabled = noParam;
+  slider.classList.toggle('opacity-40', noParam);
+  slider.classList.toggle('cursor-not-allowed', noParam);
+
+  valEl.textContent = noParam ? 'N/A' : formatAttackValue(type, c.val);
 
   slider.oninput = () => {
-    if (type === 'noise' || type === 'crop') {
-      valEl.textContent = `${slider.value}%`;
-    } else {
-      valEl.textContent = slider.value;
-    }
+    valEl.textContent = noParam ? 'N/A' : formatAttackValue(type, slider.value);
   };
 }
 
@@ -561,10 +581,8 @@ async function submitAttack() {
   const mode = document.querySelector('input[name="attack-mode"]:checked').value;
   const rawIntensity = parseFloat(document.getElementById('attack-intensity').value);
 
-  // convert slider value to engine units
-  let intensity = rawIntensity;
-  if (type === 'noise') intensity = rawIntensity / 100;   // fraction
-  if (type === 'crop') intensity = rawIntensity / 100;    // fraction
+  // Convert the slider's human-friendly value into the engine's expected unit.
+  const intensity = getAttackConfig(type).toEngine(rawIntensity);
 
   const form = new FormData();
   form.append('image', state.attackFile);
@@ -613,7 +631,8 @@ function renderAttackResult(data, type, mode) {
   if (recovered) {
     out.classList.remove('text-rose-400');
     out.textContent = recovered;
-    status.textContent = mode === 'robust' ? 'ROBUST RECOVERY OK' : 'RECOVERED';
+    const usedMode = data.mode_used || mode;
+  status.textContent = usedMode === 'robust' ? 'ROBUST RECOVERY OK' : 'RECOVERED';
     status.className = 'px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
   } else {
     out.classList.add('text-rose-400');
