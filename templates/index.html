@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>StegoLab — Interactive Steganography &amp; Robustness Lab</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/static/js/vendor/tailwind.min.js"></script>
+  <script src="/static/js/vendor/lucide.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -376,7 +376,7 @@
               <img id="attacked-preview-img" class="max-h-full max-w-full object-contain hidden" alt="Attacked Image">
               <p id="attacked-placeholder" class="text-xs font-mono text-slate-500">Run an attack simulation to view distorted image</p>
             </div>
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-4 gap-2">
               <div class="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800 text-center">
                 <p class="text-[10px] font-mono text-slate-400">ATTACK MSE</p>
                 <p id="attack-metric-mse" class="text-xs font-bold font-mono text-rose-400 mt-0.5">—</p>
@@ -388,6 +388,10 @@
               <div class="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800 text-center">
                 <p class="text-[10px] font-mono text-slate-400">ATTACK SSIM</p>
                 <p id="attack-metric-ssim" class="text-xs font-bold font-mono text-white mt-0.5">—</p>
+              </div>
+              <div class="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800 text-center">
+                <p class="text-[10px] font-mono text-slate-400">BIT ERROR (BER)</p>
+                <p id="attack-metric-ber" class="text-xs font-bold font-mono text-amber-400 mt-0.5">—</p>
               </div>
             </div>
             <div class="bg-slate-950/80 rounded-lg p-3.5 border border-slate-800 space-y-2">

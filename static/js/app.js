@@ -602,6 +602,8 @@ function renderAttackResult(data, type, mode) {
   document.getElementById('attack-metric-mse').textContent = data.attack_metrics.mse;
   document.getElementById('attack-metric-psnr').textContent = data.attack_metrics.psnr;
   document.getElementById('attack-metric-ssim').textContent = data.attack_metrics.ssim;
+  const berEl = document.getElementById('attack-metric-ber');
+  if (berEl) berEl.textContent = (data.ber !== undefined) ? (data.ber * 100).toFixed(2) + '%' : '0.00%';
 
   // recovery
   const out = document.getElementById('attack-message-output');

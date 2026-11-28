@@ -23,8 +23,19 @@ import stego_engine as engine
 import security
 
 
-def generate_image(w=128, h=128, channels=3, mode="RGB"):
-    """Helper to generate synthetic test images in memory."""
+def generate_image(w=128, h=128, channels=3, mode="RGB", seed=42):
+    """Helper to generate deterministic synthetic test images in memory."""
+    rng = np.random.RandomState(seed)
+    if mode == "GRAY":
+        arr = rng.randint(0, 256, (h, w), dtype=np.uint8)
+    elif mode == "RGBA":
+        arr = rng.randint(0, 256, (h, w, 4), dtype=np.uint8)
+    else:
+        arr = rng.randint(0, 256, (h, w, 3), dtype=np.uint8)
+    ok, buf = cv2.imencode(".png", arr)
+    return io.BytesIO(buf.tobytes()), arr
+
+def _unused_old_gen():
     if mode == "GRAY":
         arr = np.random.randint(0, 256, (h, w), dtype=np.uint8)
     elif mode == "RGBA":
@@ -105,6 +116,31 @@ class TestAPIEndpoints(unittest.TestCase):
         data = res.get_json()
         self.assertIn("error", data)
 
+    def test_api_attack_http_endpoint(self):
+        """Verify /api/attack over HTTP returning MSE, PSNR, SSIM, and BER."""
+        img_io, _ = generate_image(128, 128)
+        # Encode a message
+        res_enc = self.client.post("/api/encode", data={
+            "image": (img_io, "test.png"),
+            "message": "SecretPayload123",
+            "mode": "robust"
+        }, content_type="multipart/form-data")
+        self.assertEqual(res_enc.status_code, 200)
+        stego_bytes = base64.b64decode(res_enc.get_json()["stego_image_base64"])
+
+        # Attack via HTTP endpoint
+        res_att = self.client.post("/api/attack", data={
+            "image": (io.BytesIO(stego_bytes), "stego.png"),
+            "attack_type": "brightness",
+            "intensity": "10",
+            "mode": "robust"
+        }, content_type="multipart/form-data")
+        self.assertEqual(res_att.status_code, 200)
+        att_data = res_att.get_json()
+        self.assertIn("attacked_image_base64", att_data)
+        self.assertIn("attack_metrics", att_data)
+        self.assertIn("ber", att_data)
+
 
 class TestSecurityHardening(unittest.TestCase):
     """Cryptographic Verification & Anti-Tampering Audit."""
@@ -158,6 +194,15 @@ class TestImageBoundaryAndFormats(unittest.TestCase):
         huge_message = "X" * 10_000
         with self.assertRaises(ValueError):
             engine.encode(img_bytes, huge_message, mode="lsb")
+
+    def test_decompression_bomb_pixel_limit(self):
+        """Images exceeding MAX_PIXELS (8 MP) must be rejected defensively."""
+        # Simulate an image header declaring 4000x3000 = 12 MP
+        huge_fake = np.zeros((3001, 4000, 3), dtype=np.uint8)
+        _, buf = cv2.imencode(".png", huge_fake)
+        with self.assertRaises(ValueError) as ctx:
+            engine._img_from_file(buf.tobytes())
+        self.assertIn("safety limit", str(ctx.exception))
 
 
 class TestExhaustiveAttackLab(unittest.TestCase):

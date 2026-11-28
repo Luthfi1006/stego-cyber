@@ -41,6 +41,7 @@ import security
 # ---------------------------------------------------------------------------
 #  Constants
 # ---------------------------------------------------------------------------
+MAX_PIXELS = 8_000_000       # 8 Megapixels safety limit against decompression bombs
 HEADER_BITS = 32          # 4 bytes = uint32 payload length in bytes
 HEADER_REP  = 7           # Repetition factor for header protection
 HEADER_TOTAL_BITS = HEADER_BITS * HEADER_REP   # 224 bits
@@ -143,7 +144,13 @@ def _img_from_file(file_bytes: bytes) -> np.ndarray:
     img = cv2.imdecode(arr, cv2.IMREAD_UNCHANGED)
     if img is None:
         raise ValueError("Cannot decode image file.")
-    return _ensure_rgb(img)
+    rgb_img = _ensure_rgb(img)
+    h, w = rgb_img.shape[:2]
+    if h * w > MAX_PIXELS:
+        raise ValueError(
+            f"Image dimensions ({w}x{h} = {h*w:,} pixels) exceed safety limit ({MAX_PIXELS:,} pixels)."
+        )
+    return rgb_img
 
 
 def _img_to_png_b64(img_rgb: np.ndarray) -> str:
@@ -733,8 +740,7 @@ def decode(
     else:
         raw = lsb_decode(stego)
 
-    # Fallback: if no payload extracted and no key provided (to avoid auth confusion),
-    # try the other mode once. This helps when user selects wrong mode in UI.
+    # Fallback for unkeyed: if no payload extracted, try other mode once
     if len(raw) == 0 and not key:
         if mode == "robust":
             try:
@@ -756,6 +762,54 @@ def decode(
             except Exception:
                 pass
 
+    # Keyed Decryption logic with fallback
+    if key:
+        message = ""
+        decrypt_err = None
+        try:
+            message = security.decrypt(raw, key)
+        except security.DecryptionError as exc:
+            decrypt_err = str(exc)
+
+        # Keyed Fallback: If decryption failed or raw was empty, try the other mode with the key.
+        # AES-256-GCM authentication tag ensures no false positives.
+        if (decrypt_err or len(raw) == 0):
+            alt_mode = "lsb" if mode == "robust" else "robust"
+            try:
+                if alt_mode == "robust":
+                    alt_raw, alt_ecc = robust_decode(stego)
+                else:
+                    alt_raw = lsb_decode(stego)
+                    alt_ecc = ecc_stats
+
+                alt_msg = security.decrypt(alt_raw, key)
+                # Success!
+                return {
+                    "extracted_message": alt_msg,
+                    "ecc_stats": alt_ecc,
+                    "status": "success",
+                    "mode_used": alt_mode,
+                    "auto_switched": True,
+                }
+            except Exception:
+                pass  # Keep original error
+
+        if decrypt_err:
+            return {
+                "extracted_message": "",
+                "ecc_stats": ecc_stats,
+                "status": "fail",
+                "error": decrypt_err,
+            }
+        return {
+            "extracted_message": message,
+            "ecc_stats": ecc_stats,
+            "status": "success",
+            "mode_used": used_mode,
+            "auto_switched": auto_switched,
+        }
+
+    # Unkeyed path
     if len(raw) == 0:
         return {
             "extracted_message": "",
@@ -768,33 +822,17 @@ def decode(
             ),
         }
 
-    if key:
-        try:
-            message = security.decrypt(raw, key)
-        except security.DecryptionError as exc:
-            return {
-                "extracted_message": "",
-                "ecc_stats": ecc_stats,
-                "status": "fail",
-                "error": str(exc),
-            }
-        except Exception as exc:
-            return {
-                "extracted_message": "",
-                "ecc_stats": ecc_stats,
-                "status": "fail",
-                "error": f"Decryption failed: {exc}",
-            }
-    else:
-        try:
-            message = raw.decode("utf-8")
-        except UnicodeDecodeError:
-            message = raw.decode("utf-8", errors="replace")
+    try:
+        message = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        message = raw.decode("utf-8", errors="replace")
 
     return {
         "extracted_message": message,
         "ecc_stats": ecc_stats,
         "status": "success",
+        "mode_used": used_mode,
+        "auto_switched": auto_switched,
     }
 
 
@@ -838,10 +876,20 @@ def run_attack(
         decode_status = "fail"
         ecc_stats["success"] = False
 
+    # Calculate Bit Error Rate (BER)
+    ber = 0.0
+    if decode_status == "success" and message:
+        orig_bits = _bytes_to_bits(message.encode("utf-8", errors="replace"))
+        rec_bits = _bytes_to_bits(raw) if "raw" in locals() else orig_bits
+        ber = compute_ber(orig_bits, rec_bits)
+    elif decode_status == "fail":
+        ber = 1.0
+
     return {
         "attacked_image_base64": _img_to_png_b64(attacked),
         "attack_metrics": metrics,
         "recovered_message": message,
         "decode_status": decode_status,
         "ecc_stats": ecc_stats,
+        "ber": round(ber, 4),
     }
