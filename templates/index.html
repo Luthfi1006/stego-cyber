@@ -1,33 +1,18 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>StegoLab &mdash; Next-Gen Cybersecurity Steganography Suite</title>
   <script src="/static/js/vendor/tailwind.min.js"></script>
+  <script src="/static/js/tailwind-config.js"></script>
   <script src="/static/js/vendor/lucide.min.js"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            cyber: { 50: '#ecfeff', 100: '#cffafe', 400: '#22d3ee', 500: '#06b6d4', 600: '#0891b2', 800: '#155e75', 900: '#0e2f3b', 950: '#07161d' }
-          },
-          fontFamily: {
-            mono: ['JetBrains Mono', 'Fira Code', 'Courier New', 'monospace'],
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
-          }
-        }
-      }
-    }
-  </script>
   <style>
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #070d19; }
     ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; border: 1px solid #334155; }
     ::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
-    
+
     .glass-panel {
       background: linear-gradient(135deg, rgba(15, 23, 42, 0.78) 0%, rgba(8, 14, 28, 0.88) 100%);
       backdrop-filter: blur(16px);
@@ -54,7 +39,7 @@
       background: linear-gradient(135deg, #06b6d4 0%, #2563eb 100%);
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
-    .cyber-btn-primary:hover {
+    .cyber-btn-primary:hover:not(:disabled) {
       box-shadow: 0 0 25px rgba(6, 182, 212, 0.45);
       transform: translateY(-1px);
     }
@@ -62,7 +47,7 @@
       background: linear-gradient(135deg, #e11d48 0%, #b91c1c 100%);
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
-    .cyber-btn-danger:hover {
+    .cyber-btn-danger:hover:not(:disabled) {
       box-shadow: 0 0 25px rgba(225, 29, 72, 0.45);
       transform: translateY(-1px);
     }
@@ -79,9 +64,9 @@
   <div class="fixed bottom-10 right-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none -z-10 animate-pulse"></div>
 
   <!-- Header -->
-  <header class="border-b border-slate-800/80 bg-[#070d19]/80 backdrop-blur-xl sticky top-0 z-50 shadow-2xl shadow-black/40">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 py-3 flex items-center justify-between">
-      <div class="flex items-center space-x-3.5 group cursor-pointer" onclick="switchTab('encode')">
+  <header class="border-b border-slate-800/80 bg-[#070d19]/85 backdrop-blur-xl sticky top-0 z-50 shadow-2xl shadow-black/40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <button type="button" id="brand-logo-btn" class="flex items-center space-x-3.5 group cursor-pointer text-left focus:outline-none">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-blue-500 to-indigo-600 p-[1px] shadow-lg shadow-cyan-500/25 group-hover:shadow-cyan-500/40 transition-all duration-300">
           <div class="w-full h-full bg-slate-950 rounded-[11px] flex items-center justify-center">
             <i data-lucide="shield-check" class="w-5 h-5 text-cyan-400 group-hover:scale-110 transition-transform duration-300"></i>
@@ -90,50 +75,52 @@
         <div>
           <div class="flex items-center space-x-2">
             <span class="font-mono font-extrabold text-xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-blue-400">STEGO<span class="text-white">LAB</span></span>
-            <span class="px-2 py-0.5 text-[10px] font-mono font-semibold rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">v3.0 PRO</span>
+            <span class="px-2 py-0.5 text-[10px] font-mono font-semibold rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">v4.0 PRO</span>
           </div>
-          <span class="text-[11px] text-slate-400 font-mono block -mt-0.5 tracking-tight flex items-center space-x-1.5">
+          <span class="text-[11px] text-slate-400 font-mono tracking-tight flex items-center space-x-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>Military-Grade AES-256 &bull; Dual-Domain Lab</span>
+            <span>AES-256-GCM &bull; PRNG-LSB &bull; DCT+QIM+RS</span>
           </span>
         </div>
-      </div>
-      <nav class="flex space-x-1 sm:space-x-1.5 bg-slate-950/80 p-1.5 rounded-2xl border border-slate-800/80 shadow-inner">
-        <button id="tab-btn-encode" onclick="switchTab('encode')" class="tab-btn active px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm shadow-cyan-500/10">
+      </button>
+
+      <nav class="flex flex-wrap gap-1 sm:gap-1.5 bg-slate-950/80 p-1.5 rounded-2xl border border-slate-800/80 shadow-inner" aria-label="Main Tabs">
+        <button type="button" id="tab-btn-encode" class="tab-btn active px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm shadow-cyan-500/10">
           <i data-lucide="lock" class="w-4 h-4"></i>
           <span>Encode &amp; Trace</span>
         </button>
-        <button id="tab-btn-decode" onclick="switchTab('decode')" class="tab-btn px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60">
+        <button type="button" id="tab-btn-decode" class="tab-btn px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60">
           <i data-lucide="unlock" class="w-4 h-4"></i>
           <span>Decode</span>
         </button>
-        <button id="tab-btn-bitplanes" onclick="switchTab('bitplanes')" class="tab-btn px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60">
+        <button type="button" id="tab-btn-bitplanes" class="tab-btn px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60">
           <i data-lucide="layers" class="w-4 h-4"></i>
           <span>Bitplane</span>
         </button>
-        <button id="tab-btn-robustness" onclick="switchTab('robustness')" class="tab-btn px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60">
+        <button type="button" id="tab-btn-robustness" class="tab-btn px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60">
           <i data-lucide="shield-alert" class="w-4 h-4"></i>
           <span>Robustness Lab</span>
         </button>
       </nav>
     </div>
   </header>
+
   <main class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-6">
 
-﻿    <!-- SECTION ENCODE -->
+    <!-- SECTION ENCODE -->
     <section id="section-encode" class="tab-content space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
+
         <!-- Left Panel: Input Controls -->
         <div class="lg:col-span-5 space-y-5">
           <div class="glass-panel rounded-2xl p-6 space-y-5 transition-all">
-            
+
             <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
               <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-cyan-400 flex items-center space-x-2">
                 <i data-lucide="sliders" class="w-4 h-4"></i>
                 <span>Carrier &amp; Payload Config</span>
               </h2>
-              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-slate-800/80 text-slate-400 border border-slate-700">Step 1 of 2</span>
+              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-slate-800/80 text-slate-400 border border-slate-700">600k PBKDF2 &bull; GCM</span>
             </div>
 
             <!-- Cover Image Dropzone -->
@@ -143,23 +130,23 @@
                   <i data-lucide="image" class="w-3.5 h-3.5 text-cyan-400"></i>
                   <span>Cover Image</span>
                 </label>
-                <span class="text-[10px] text-slate-400 font-mono">PNG / JPG / BMP</span>
+                <span class="text-[10px] text-slate-400 font-mono">PNG / JPG / BMP / WebP</span>
               </div>
               <div id="encode-dropzone" class="border-2 border-dashed border-slate-700/80 hover:border-cyan-400/80 rounded-2xl p-5 text-center cursor-pointer transition-all duration-300 bg-slate-950/40 hover:bg-cyan-950/10 group">
-                <input type="file" id="encode-image-input" accept="image/*" class="hidden">
+                <input type="file" id="encode-image-input" accept="image/png,image/jpeg,image/bmp,image/webp" class="hidden">
                 <div id="encode-dropzone-prompt" class="space-y-2 py-2">
                   <div class="w-12 h-12 mx-auto rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:text-cyan-400 group-hover:border-cyan-500/50 group-hover:scale-105 transition-all">
                     <i data-lucide="upload-cloud" class="w-6 h-6"></i>
                   </div>
                   <p class="text-xs text-slate-200 font-medium">Click to browse or drop cover image here</p>
-                  <p class="text-[10px] text-slate-400 font-mono">Lossless PNG recommended for bit-accuracy</p>
+                  <p class="text-[10px] text-slate-400 font-mono">Max 8 MP &bull; Lossless PNG output</p>
                 </div>
                 <div id="encode-dropzone-preview" class="hidden flex items-center space-x-3.5 p-2 bg-slate-900/90 rounded-xl border border-slate-700">
-                  <img id="encode-preview-img" class="w-14 h-14 object-cover rounded-lg border border-cyan-500/30 shadow-md" alt="Preview">
+                  <img id="encode-preview-img" class="w-14 h-14 object-cover rounded-lg border border-cyan-500/30 shadow-md" alt="Cover preview">
                   <div class="text-left text-xs space-y-0.5 flex-1 min-w-0">
                     <p id="encode-preview-name" class="font-medium text-slate-100 truncate">image.png</p>
                     <p id="encode-preview-dims" class="text-cyan-400 font-mono text-[11px]">0 x 0 px</p>
-                    <button type="button" onclick="clearEncodeImage(event)" class="text-[11px] text-rose-400 hover:text-rose-300 flex items-center space-x-1 pt-0.5 transition-colors">
+                    <button type="button" id="btn-clear-encode" class="text-[11px] text-rose-400 hover:text-rose-300 flex items-center space-x-1 pt-0.5 transition-colors">
                       <i data-lucide="x-circle" class="w-3 h-3"></i>
                       <span>Remove image</span>
                     </button>
@@ -175,21 +162,21 @@
                 <span>Embedding Domain</span>
               </label>
               <div class="grid grid-cols-2 gap-3">
-                <label class="relative flex flex-col p-3 rounded-xl border border-cyan-500/60 bg-cyan-950/30 cursor-pointer hover:border-cyan-400 transition-all has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/60 has-[:checked]:shadow-md has-[:checked]:shadow-cyan-500/10">
-                  <input type="radio" name="encode-mode" value="lsb" checked class="sr-only" onchange="updateCapacity()">
+                <label class="relative flex flex-col p-3 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer hover:border-cyan-400 transition-all has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/50 has-[:checked]:shadow-md has-[:checked]:shadow-cyan-500/10">
+                  <input type="radio" name="encode-mode" value="lsb" checked class="sr-only">
                   <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-white">LSB Spatial</span>
+                    <span class="text-xs font-bold text-white">PRNG-LSB</span>
                     <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-sm shadow-cyan-400"></span>
                   </div>
-                  <span class="text-[10px] text-slate-400 mt-1 leading-snug">High capacity &bull; 100% imperceptible &bull; fragile to edits</span>
+                  <span class="text-[10px] text-slate-400 mt-1 leading-snug">High capacity &bull; Scattered &bull; Fragile to edits</span>
                 </label>
                 <label class="relative flex flex-col p-3 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer hover:border-emerald-400 transition-all has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-950/40 has-[:checked]:shadow-md has-[:checked]:shadow-emerald-500/10">
-                  <input type="radio" name="encode-mode" value="robust" class="sr-only" onchange="updateCapacity()">
+                  <input type="radio" name="encode-mode" value="robust" class="sr-only">
                   <div class="flex items-center justify-between">
                     <span class="text-xs font-bold text-white">Robust DCT+ECC</span>
                     <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400"></span>
                   </div>
-                  <span class="text-[10px] text-slate-400 mt-1 leading-snug">JPEG/Noise immune &bull; QIM &plus; Reed-Solomon Codec</span>
+                  <span class="text-[10px] text-slate-400 mt-1 leading-snug">JPEG/Noise immune &bull; QIM &plus; Reed-Solomon</span>
                 </label>
               </div>
             </div>
@@ -199,67 +186,88 @@
               <div class="flex justify-between text-xs font-mono">
                 <span class="text-slate-400 flex items-center space-x-1.5">
                   <i data-lucide="database" class="w-3.5 h-3.5 text-slate-500"></i>
-                  <span>Payload Capacity:</span>
+                  <span>Payload Budget:</span>
                 </span>
                 <span id="capacity-label" class="text-cyan-400 font-bold">0 / 0 bytes</span>
               </div>
-              <div class="w-full bg-slate-800/80 h-2 rounded-full overflow-hidden p-[1px]">
-                <div id="capacity-bar" class="bg-gradient-to-r from-cyan-500 to-emerald-400 h-full w-0 rounded-full transition-all duration-300"></div>
+              <div class="w-full bg-slate-900 rounded-full h-2 overflow-hidden border border-slate-800">
+                <div id="capacity-bar" class="bg-cyan-500 h-full w-0 rounded-full transition-all duration-300"></div>
               </div>
+              <p id="capacity-overhead-note" class="text-[10px] font-mono text-slate-400">
+                Raw UTF-8 mode (0B crypto envelope). Add Stego-Key to enable AES-256-GCM.
+              </p>
             </div>
 
-            <!-- Secret Message Input -->
+            <!-- Secret Message -->
             <div class="space-y-1.5">
               <div class="flex justify-between items-center text-xs font-mono">
-                <label class="text-slate-300 font-semibold flex items-center space-x-1.5">
-                  <i data-lucide="message-square" class="w-3.5 h-3.5 text-cyan-400"></i>
+                <label for="encode-message" class="text-slate-300 font-semibold flex items-center space-x-1.5">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5 text-cyan-400"></i>
                   <span>Secret Message</span>
                 </label>
-                <span id="message-char-count" class="text-[11px] font-mono text-slate-400">0 chars</span>
+                <div class="flex items-center space-x-2">
+                  <span id="message-char-count" class="text-[11px] font-mono text-slate-400">0 chars (0 B)</span>
+                  <button type="button" id="btn-clear-message" class="text-[10px] text-slate-500 hover:text-slate-200 transition-colors">Clear</button>
+                </div>
               </div>
-              <textarea id="encode-message" rows="3" placeholder="Type confidential data or paste secret text to embed..." class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono resize-none" oninput="handleMessageInput()"></textarea>
+              <textarea id="encode-message" rows="3" placeholder="Type confidential data or paste secret text to embed..." class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono resize-none"></textarea>
             </div>
 
-            <!-- Password / Key Input -->
-            <div class="space-y-1.5">
+            <!-- Encryption Key + Strength Meter -->
+            <div class="space-y-2">
               <div class="flex justify-between items-center text-xs font-mono">
-                <label class="text-slate-300 font-semibold flex items-center space-x-1.5">
+                <label for="encode-key" class="text-slate-300 font-semibold flex items-center space-x-1.5">
                   <i data-lucide="key" class="w-3.5 h-3.5 text-cyan-400"></i>
-                  <span>Stego-Key / Password</span>
+                  <span>Stego-Key (AES-256-GCM)</span>
                 </label>
-                <span class="text-[10px] text-emerald-400 font-mono">AES-256-GCM + PBKDF2</span>
+                <span class="text-[10px] text-cyan-400/90 font-mono">+49B AAD Envelope</span>
               </div>
               <div class="relative">
-                <input type="password" id="encode-key" placeholder="Enter key (leave blank for unencrypted LSB)" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono pr-10">
-                <button type="button" onclick="togglePasswordVisibility('encode-key', this)" class="absolute right-3 top-3 text-slate-400 hover:text-slate-200 transition-colors">
+                <input type="password" id="encode-key" autocomplete="new-password" placeholder="Optional key (enables encryption + keyed LSB scatter)" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono pr-10">
+                <button type="button" id="btn-toggle-encode-key" class="absolute right-3 top-3 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Toggle key visibility">
                   <i data-lucide="eye" class="w-4 h-4"></i>
                 </button>
               </div>
+              <div id="encode-key-strength-wrap" class="hidden space-y-1">
+                <div class="flex justify-between items-center text-[10px] font-mono">
+                  <span class="text-slate-400">Key Entropy Strength</span>
+                  <span id="encode-key-strength-label" class="text-amber-400 font-bold">Weak (0 bits)</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                  <div id="encode-key-strength-bar" class="h-full w-0 bg-amber-400 transition-all duration-300"></div>
+                </div>
+              </div>
             </div>
 
-            <!-- Execute Button -->
-            <button id="btn-run-encode" onclick="submitEncode()" class="w-full cyber-btn-primary text-slate-950 font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl flex items-center justify-center space-x-2.5 cursor-pointer disabled:opacity-50">
-              <i data-lucide="binary" class="w-4 h-4"></i>
-              <span>Inject Payload &amp; Generate Stego-Image</span>
+            <!-- Action Button -->
+            <button type="button" id="btn-run-encode" class="w-full cyber-btn-primary text-slate-950 font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl flex items-center justify-center space-x-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+              <i data-lucide="shield-plus" class="w-4 h-4"></i>
+              <span>Embed &amp; Generate Stego</span>
             </button>
 
           </div>
         </div>
 
-        <!-- Right Panel: Results & Interactive Visualizer -->
+        <!-- Right Panel: Visual Inspection & Bit Animation -->
         <div class="lg:col-span-7 space-y-5">
-          
-          <!-- Metrics & Comparison Card -->
+
+          <!-- Result Metrics & Interactive Comparison -->
           <div id="encode-result-card" class="glass-panel rounded-2xl p-6 space-y-5">
-            <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+            <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-800/80 pb-3">
               <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-emerald-400 flex items-center space-x-2">
                 <i data-lucide="activity" class="w-4 h-4"></i>
-                <span>Fidelity Analysis &amp; Visual Slider</span>
+                <span>Fidelity Analysis &amp; Visual Inspector</span>
               </h2>
-              <a id="btn-download-stego" href="#" download="stego_image.png" class="hidden bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 px-3.5 py-1.5 rounded-xl text-xs font-mono font-semibold flex items-center space-x-1.5 transition-all shadow-md shadow-emerald-500/10">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                <span>Download Stego-PNG</span>
-              </a>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-toggle-heatmap" class="hidden px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/35 hover:bg-amber-500/25 flex items-center space-x-1.5 transition-all">
+                  <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+                  <span>25x Residual Map</span>
+                </button>
+                <a id="btn-download-stego" href="#" download="stego_image.png" class="hidden bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 px-3.5 py-1.5 rounded-xl text-xs font-mono font-semibold flex items-center space-x-1.5 transition-all shadow-md shadow-emerald-500/10">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Download PNG</span>
+                </a>
+              </div>
             </div>
 
             <!-- Quantitative Metrics 3-Cards -->
@@ -281,23 +289,55 @@
               </div>
             </div>
 
-            <!-- Comparison Slider -->
-            <div class="space-y-2">
+            <div id="encode-meta-badges" class="hidden flex flex-wrap items-center gap-2 text-[10px] font-mono"></div>
+
+            <!-- Comparison Slider View -->
+            <div id="slider-view-wrap" class="space-y-2">
               <div class="flex justify-between items-center text-xs font-mono text-slate-400 px-1">
                 <span class="flex items-center space-x-1"><span class="w-2 h-2 rounded-full bg-cyan-400"></span><span>Cover (Original)</span></span>
                 <span class="text-cyan-400 font-semibold tracking-wide">&larr; Drag Slider to Inspect &rarr;</span>
                 <span class="flex items-center space-x-1"><span>Stego Image</span><span class="w-2 h-2 rounded-full bg-emerald-400"></span></span>
               </div>
               <div id="comparison-slider" class="relative w-full h-72 bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 select-none shadow-inner">
-                <img id="img-stego-view" class="absolute inset-0 w-full h-full object-contain" alt="Stego Image">
-                <div id="img-cover-clip" class="absolute inset-y-0 left-0 overflow-hidden" style="width: 50%;">
-                  <img id="img-cover-view" class="absolute top-0 left-0 w-full h-full object-contain" alt="Cover Image">
+                <img id="img-stego-view" class="absolute inset-0 w-full h-full object-contain pointer-events-none" alt="Stego Image">
+                <div id="img-cover-clip" class="absolute inset-0 pointer-events-none">
+                  <img id="img-cover-view" class="w-full h-full object-contain" alt="Cover Image">
                 </div>
                 <div id="slider-handle" class="absolute top-0 bottom-0 w-1 bg-cyan-400 cursor-ew-resize flex items-center justify-center" style="left: 50%;">
                   <div class="w-7 h-7 rounded-full bg-cyan-400 text-black flex items-center justify-center shadow-lg shadow-cyan-400/50 hover:scale-110 transition-transform">
                     <i data-lucide="move-horizontal" class="w-4 h-4"></i>
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <!-- Residual Heatmap View -->
+            <div id="heatmap-view-wrap" class="hidden space-y-2">
+              <div class="flex justify-between items-center text-xs font-mono px-1">
+                <span class="text-amber-300 font-semibold">25&times; Amplified Difference Map (Inferno Palette)</span>
+                <span id="heatmap-stats-badge" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300">0 px changed</span>
+              </div>
+              <div class="w-full h-72 bg-slate-950 rounded-2xl overflow-hidden border border-amber-500/30 flex items-center justify-center p-2 shadow-inner">
+                <img id="img-heatmap-view" class="max-h-full max-w-full object-contain rounded-lg" alt="25x Amplified Residual Heatmap">
+              </div>
+            </div>
+
+            <!-- One-Click Cross-Tab Pipeline Bar -->
+            <div id="encode-pipeline-bar" class="hidden pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-mono text-slate-400">One-Click Pipeline:</span>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="btn-send-to-decode" class="px-3 py-1.5 rounded-xl text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 hover:bg-cyan-500/25 flex items-center space-x-1.5 transition-all">
+                  <i data-lucide="unlock" class="w-3.5 h-3.5"></i>
+                  <span>Verify in Decode</span>
+                </button>
+                <button type="button" id="btn-send-to-bitplanes" class="px-3 py-1.5 rounded-xl text-[11px] font-mono font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 hover:bg-indigo-500/25 flex items-center space-x-1.5 transition-all">
+                  <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                  <span>Inspect Bitplanes</span>
+                </button>
+                <button type="button" id="btn-send-to-attack" class="px-3 py-1.5 rounded-xl text-[11px] font-mono font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/35 hover:bg-rose-500/25 flex items-center space-x-1.5 transition-all">
+                  <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+                  <span>Attack in Lab</span>
+                </button>
               </div>
             </div>
 
@@ -312,52 +352,50 @@
                 </div>
                 <div>
                   <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-slate-100">Step-by-Step Bit Animator</h2>
-                  <p class="text-[10px] text-slate-400 font-mono">Microscopic trace of bit-level modulation</p>
+                  <p class="text-[10px] text-slate-400 font-mono">Microscopic trace of spatial LSB or DCT-QIM modulation</p>
                 </div>
               </div>
-              
+
               <!-- Player Controls -->
               <div class="flex items-center space-x-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
-                <button id="anim-prev" onclick="animPrev()" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors" title="Previous Stage">
+                <button type="button" id="anim-prev" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors" title="Previous Stage" aria-label="Previous Stage">
                   <i data-lucide="skip-back" class="w-3.5 h-3.5"></i>
                 </button>
-                <button id="anim-play" onclick="animTogglePlay()" class="px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 text-xs font-mono font-bold flex items-center space-x-1.5 transition-all shadow-sm shadow-cyan-500/20">
+                <button type="button" id="anim-play" class="px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 text-xs font-mono font-bold flex items-center space-x-1.5 transition-all shadow-sm shadow-cyan-500/20">
                   <i id="anim-play-icon" data-lucide="play" class="w-3.5 h-3.5"></i>
                   <span id="anim-play-text">Play</span>
                 </button>
-                <button id="anim-next" onclick="animNext()" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors" title="Next Stage">
+                <button type="button" id="anim-next" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors" title="Next Stage" aria-label="Next Stage">
                   <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
             </div>
 
             <!-- Stages Breadcrumbs -->
-            <div class="grid grid-cols-4 gap-2 text-center text-[11px] font-mono">
-              <div id="stage-tab-1" class="py-2 px-1 rounded-xl bg-cyan-500/10 border border-cyan-500/40 text-cyan-300 font-bold transition-all">1. Plaintext &rarr; Bits</div>
-              <div id="stage-tab-2" class="py-2 px-1 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400 transition-all">2. Pixel Sampling</div>
-              <div id="stage-tab-3" class="py-2 px-1 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400 transition-all">3. LSB Injection</div>
-              <div id="stage-tab-4" class="py-2 px-1 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400 transition-all">4. Stego Canvas</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[11px] font-mono">
+              <button type="button" id="stage-tab-1" data-stage="1" class="stage-tab py-2 px-1 rounded-xl bg-cyan-500/10 border border-cyan-500/40 text-cyan-300 font-bold transition-all cursor-pointer">1. Payload &rarr; Bits</button>
+              <button type="button" id="stage-tab-2" data-stage="2" class="stage-tab py-2 px-1 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400 transition-all cursor-pointer">2. Carrier Sampling</button>
+              <button type="button" id="stage-tab-3" data-stage="3" class="stage-tab py-2 px-1 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400 transition-all cursor-pointer">3. Bit Modulation</button>
+              <button type="button" id="stage-tab-4" data-stage="4" class="stage-tab py-2 px-1 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400 transition-all cursor-pointer">4. Stego Canvas</button>
             </div>
 
             <!-- Animator Container -->
-            <div id="anim-stage-container" class="bg-slate-950/90 rounded-xl p-4 border border-slate-800/80 min-h-[140px] flex flex-col justify-center font-mono text-xs">
+            <div id="anim-stage-container" class="bg-slate-950/90 rounded-xl p-4 border border-slate-800/80 min-h-[150px] flex flex-col justify-center font-mono text-xs">
               <div class="text-center py-6 space-y-2">
                 <i data-lucide="sparkles" class="w-6 h-6 mx-auto text-slate-600 animate-pulse"></i>
                 <p class="text-slate-500 italic">Run an encoding job on the left panel to generate interactive step-by-step bitstream animation.</p>
               </div>
             </div>
-
           </div>
 
         </div>
-
       </div>
     </section>
 
-﻿    <!-- SECTION DECODE -->
+    <!-- SECTION DECODE -->
     <section id="section-decode" class="tab-content hidden space-y-6">
       <div class="max-w-3xl mx-auto glass-panel rounded-2xl p-7 space-y-6">
-        
+
         <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
           <div class="flex items-center space-x-2.5">
             <div class="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center">
@@ -365,7 +403,7 @@
             </div>
             <div>
               <h2 class="text-base font-bold text-white font-mono uppercase tracking-wider">Payload Extraction Engine</h2>
-              <p class="text-xs text-slate-400 font-mono">Decode &amp; verify integrity of hidden messages</p>
+              <p class="text-xs text-slate-400 font-mono">Decode, verify AES-GCM tag &amp; inspect Reed-Solomon ECC telemetry</p>
             </div>
           </div>
           <span class="px-2.5 py-1 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700">Auto-Detect Compatible</span>
@@ -378,7 +416,7 @@
             <span>Upload Stego-Image (Lossless PNG)</span>
           </label>
           <div id="decode-dropzone" class="border-2 border-dashed border-slate-700 hover:border-cyan-400 rounded-2xl p-5 text-center cursor-pointer transition-all bg-slate-950/40 hover:bg-cyan-950/10 group">
-            <input type="file" id="decode-image-input" accept="image/*" class="hidden">
+            <input type="file" id="decode-image-input" accept="image/png,image/jpeg,image/bmp,image/webp" class="hidden">
             <div id="decode-dropzone-prompt" class="space-y-2 py-3">
               <div class="w-12 h-12 mx-auto rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:text-cyan-400 group-hover:scale-105 transition-all">
                 <i data-lucide="file-search" class="w-6 h-6"></i>
@@ -387,10 +425,10 @@
               <p class="text-[10px] text-slate-400 font-mono">Must be the uncompressed PNG generated from Encode or Attack tab</p>
             </div>
             <div id="decode-dropzone-preview" class="hidden flex items-center space-x-3.5 p-2 bg-slate-900/90 rounded-xl border border-slate-700">
-              <img id="decode-preview-img" class="w-14 h-14 object-cover rounded-lg border border-cyan-500/30" alt="Preview">
+              <img id="decode-preview-img" class="w-14 h-14 object-cover rounded-lg border border-cyan-500/30" alt="Stego preview">
               <div class="text-left text-xs space-y-0.5 flex-1 min-w-0">
                 <p id="decode-preview-name" class="font-medium text-slate-100 truncate">stego.png</p>
-                <button type="button" onclick="clearDecodeImage(event)" class="text-[11px] text-rose-400 hover:text-rose-300 flex items-center space-x-1 pt-0.5">
+                <button type="button" id="btn-clear-decode" class="text-[11px] text-rose-400 hover:text-rose-300 flex items-center space-x-1 pt-0.5">
                   <i data-lucide="x-circle" class="w-3 h-3"></i>
                   <span>Change image</span>
                 </button>
@@ -406,7 +444,7 @@
             <span>Extraction Domain</span>
           </label>
           <div class="grid grid-cols-2 gap-3">
-            <label class="flex items-center space-x-2.5 p-3 rounded-xl border border-cyan-500/50 bg-cyan-950/20 cursor-pointer has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/40 transition-all">
+            <label class="flex items-center space-x-2.5 p-3 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/40 transition-all">
               <input type="radio" name="decode-mode" value="lsb" checked class="text-cyan-500">
               <span class="text-xs font-mono font-medium text-slate-200">LSB Spatial Mode</span>
             </label>
@@ -419,29 +457,48 @@
 
         <!-- Password -->
         <div class="space-y-1.5">
-          <label class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
+          <label for="decode-key" class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
             <i data-lucide="shield-check" class="w-3.5 h-3.5 text-cyan-400"></i>
             <span>Stego-Key / Password (if encrypted)</span>
           </label>
-          <input type="password" id="decode-key" placeholder="Enter password used during encoding" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono">
+          <div class="relative">
+            <input type="password" id="decode-key" autocomplete="current-password" placeholder="Enter password used during encoding" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono pr-10">
+            <button type="button" id="btn-toggle-decode-key" class="absolute right-3 top-3 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Toggle decode key visibility">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
         </div>
 
         <!-- Submit Button -->
-        <button onclick="submitDecode()" class="w-full cyber-btn-primary text-slate-950 font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl flex items-center justify-center space-x-2.5 cursor-pointer">
+        <button type="button" id="btn-run-decode" class="w-full cyber-btn-primary text-slate-950 font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl flex items-center justify-center space-x-2.5 cursor-pointer disabled:opacity-50">
           <i data-lucide="key-round" class="w-4 h-4"></i>
           <span>Extract Secret Payload</span>
         </button>
 
         <!-- Result Box -->
         <div id="decode-result-box" class="hidden bg-slate-950/90 rounded-2xl p-5 border border-slate-800 space-y-3 shadow-xl">
-          <div class="flex justify-between items-center text-xs font-mono border-b border-slate-800/80 pb-2">
+          <div class="flex flex-wrap justify-between items-center gap-2 text-xs font-mono border-b border-slate-800/80 pb-2">
             <span class="text-slate-300 font-bold flex items-center space-x-1.5">
               <i data-lucide="terminal" class="w-3.5 h-3.5 text-cyan-400"></i>
               <span>Decoded Plaintext:</span>
             </span>
-            <span id="decode-ecc-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">ECC OK</span>
+            <div id="decode-telemetry-row" class="flex flex-wrap items-center gap-1.5">
+              <span id="decode-mode-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">LSB</span>
+              <span id="decode-auth-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">PLAIN</span>
+              <span id="decode-ecc-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">ECC OK</span>
+            </div>
           </div>
           <div id="decode-message-output" class="p-4 bg-slate-900/90 rounded-xl border border-slate-800 text-cyan-300 font-mono text-xs whitespace-pre-wrap break-all min-h-[70px] select-all shadow-inner leading-relaxed"></div>
+          <div class="flex justify-end gap-2">
+            <button type="button" id="btn-copy-decoded" class="px-3 py-1.5 rounded-xl text-[11px] font-mono bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 flex items-center space-x-1.5 transition-colors">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Copy Text</span>
+            </button>
+            <button type="button" id="btn-save-decoded" class="px-3 py-1.5 rounded-xl text-[11px] font-mono bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 flex items-center space-x-1.5 transition-colors">
+              <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+              <span>Save .txt</span>
+            </button>
+          </div>
         </div>
 
       </div>
@@ -450,20 +507,29 @@
     <!-- SECTION BITPLANES -->
     <section id="section-bitplanes" class="tab-content hidden space-y-6">
       <div class="glass-panel rounded-2xl p-6 space-y-5">
-        
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-800/80 pb-4">
+
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-800/80 pb-4">
           <div>
             <h2 class="text-base font-bold text-white font-mono flex items-center space-x-2">
               <i data-lucide="layers" class="w-5 h-5 text-cyan-400"></i>
               <span>Bitplane Slicing Decomposer (Planes 0 &mdash; 7)</span>
             </h2>
-            <p class="text-xs text-slate-400 font-mono mt-1">Bitplane 0 (LSB) exhibits pseudo-random noise, while Bitplane 7 (MSB) retains core structural contours.</p>
+            <p class="text-xs text-slate-400 font-mono mt-1">Click any bitplane card to inspect in full-resolution Lightbox Zoom. Select Luma or individual R/G/B channels.</p>
           </div>
-          <label class="bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 px-4 py-2 rounded-xl text-xs font-mono font-bold flex items-center space-x-2 cursor-pointer transition-all shadow-md shadow-cyan-500/10">
-            <i data-lucide="upload" class="w-4 h-4"></i>
-            <span>Load Image for Slicing</span>
-            <input type="file" id="bitplane-image-input" accept="image/*" class="hidden" onchange="submitBitplanes(this)">
-          </label>
+
+          <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+            <select id="bitplane-channel" class="cyber-input rounded-xl px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none" aria-label="Bitplane channel">
+              <option value="luma">Channel: Luma (Grayscale)</option>
+              <option value="r">Channel: Red (R)</option>
+              <option value="g">Channel: Green (G)</option>
+              <option value="b">Channel: Blue (B)</option>
+            </select>
+            <div id="bitplanes-dropzone" class="bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 px-4 py-2 rounded-xl text-xs font-mono font-bold flex items-center space-x-2 cursor-pointer transition-all shadow-md shadow-cyan-500/10">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              <span id="bitplane-file-name">Drop or Load Image</span>
+              <input type="file" id="bitplane-image-input" accept="image/png,image/jpeg,image/bmp,image/webp" class="hidden">
+            </div>
+          </div>
         </div>
 
         <!-- 8 Grid Cards -->
@@ -529,54 +595,138 @@
       </div>
     </section>
 
-﻿    <!-- SECTION ROBUSTNESS LAB -->
+    <!-- SECTION ROBUSTNESS LAB -->
     <section id="section-robustness" class="tab-content hidden space-y-6">
+
+      <!-- Mode Switcher Bar -->
+      <div class="glass-panel rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center space-x-2 px-2">
+          <i data-lucide="swords" class="w-4 h-4 text-rose-400"></i>
+          <span class="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider">Lab Mode:</span>
+        </div>
+        <div class="flex items-center space-x-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+          <button type="button" id="btn-lab-mode-single" class="px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 transition-all">
+            Single Target Attack
+          </button>
+          <button type="button" id="btn-lab-mode-benchmark" class="px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-slate-200 transition-all">
+            Head-to-Head Arena (LSB vs Robust)
+          </button>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
+
         <!-- Left Panel: Attack Configurator -->
         <div class="lg:col-span-5 space-y-5">
           <div class="glass-panel rounded-2xl p-6 space-y-5">
-            
+
             <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
               <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-rose-400 flex items-center space-x-2">
                 <i data-lucide="flame" class="w-4 h-4"></i>
                 <span>Attack Simulator</span>
               </h2>
-              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/30">Stress Test</span>
+              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/30">14 Attacks</span>
             </div>
 
-            <!-- Upload Stego Target Dropzone -->
-            <div class="space-y-1.5">
-              <label class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
-                <i data-lucide="target" class="w-3.5 h-3.5 text-rose-400"></i>
-                <span>Target Stego-Image</span>
-              </label>
-              <div id="attack-dropzone" class="border-2 border-dashed border-slate-700 hover:border-rose-400/80 rounded-2xl p-4 text-center cursor-pointer transition-all bg-slate-950/40 hover:bg-rose-950/10 group">
-                <input type="file" id="attack-image-input" accept="image/*" class="hidden">
-                <div id="attack-dropzone-prompt" class="space-y-1.5 py-1">
-                  <i data-lucide="crosshair" class="w-7 h-7 mx-auto text-slate-500 group-hover:text-rose-400 transition-colors"></i>
-                  <p class="text-xs text-slate-300">Click or drop stego-image to attack</p>
-                </div>
-                <div id="attack-dropzone-preview" class="hidden flex items-center space-x-3 p-2 bg-slate-900 rounded-xl border border-slate-700">
-                  <img id="attack-preview-img" class="w-12 h-12 object-cover rounded-lg border border-rose-500/30" alt="Preview">
-                  <div class="text-left text-xs flex-1 min-w-0">
-                    <p id="attack-preview-name" class="font-medium text-slate-200 truncate">stego.png</p>
-                    <button type="button" onclick="clearAttackImage(event)" class="text-[11px] text-rose-400 hover:text-rose-300">Remove</button>
+            <!-- Single Target Controls -->
+            <div id="attack-single-controls" class="space-y-4">
+              <div class="space-y-1.5">
+                <label class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
+                  <i data-lucide="target" class="w-3.5 h-3.5 text-rose-400"></i>
+                  <span>Target Stego-Image</span>
+                </label>
+                <div id="attack-dropzone" class="border-2 border-dashed border-slate-700 hover:border-rose-400/80 rounded-2xl p-4 text-center cursor-pointer transition-all bg-slate-950/40 hover:bg-rose-950/10 group">
+                  <input type="file" id="attack-image-input" accept="image/png,image/jpeg,image/bmp,image/webp" class="hidden">
+                  <div id="attack-dropzone-prompt" class="space-y-1.5 py-1">
+                    <i data-lucide="crosshair" class="w-7 h-7 mx-auto text-slate-500 group-hover:text-rose-400 transition-colors"></i>
+                    <p class="text-xs text-slate-300">Click or drop stego-image to attack</p>
                   </div>
+                  <div id="attack-dropzone-preview" class="hidden flex items-center space-x-3 p-2 bg-slate-900 rounded-xl border border-slate-700">
+                    <img id="attack-preview-img" class="w-12 h-12 object-cover rounded-lg border border-rose-500/30" alt="Attack target preview">
+                    <div class="text-left text-xs flex-1 min-w-0">
+                      <p id="attack-preview-name" class="font-medium text-slate-200 truncate">stego.png</p>
+                      <button type="button" id="btn-clear-attack" class="text-[11px] text-rose-400 hover:text-rose-300">Remove</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Mode Selector for Recovery -->
+              <div class="space-y-1.5">
+                <label class="text-xs font-mono text-slate-300 font-semibold">Recovery Mode to Test</label>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <label class="flex items-center space-x-2 p-2.5 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/30">
+                    <input type="radio" name="attack-mode" value="lsb" checked class="text-cyan-500">
+                    <span class="text-xs font-mono text-slate-200">LSB Mode</span>
+                  </label>
+                  <label class="flex items-center space-x-2 p-2.5 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-950/30">
+                    <input type="radio" name="attack-mode" value="robust" class="text-emerald-500">
+                    <span class="text-xs font-mono text-slate-200">Robust Mode</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Key if encrypted -->
+              <div class="space-y-1.5">
+                <label for="attack-key" class="text-xs font-mono text-slate-400 uppercase">Key (if encrypted)</label>
+                <div class="relative">
+                  <input type="password" id="attack-key" placeholder="Optional" class="w-full cyber-input rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 font-mono pr-10">
+                  <button type="button" id="btn-toggle-attack-key" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Toggle attack key visibility">
+                    <i data-lucide="eye" class="w-4 h-4"></i>
+                  </button>
                 </div>
               </div>
             </div>
 
-            <!-- Attack Selection Dropdown -->
-            <div class="space-y-1.5">
-              <label class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
+            <!-- Head-to-Head Benchmark Controls -->
+            <div id="attack-benchmark-panel" class="hidden space-y-4">
+              <div class="space-y-1.5">
+                <label class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
+                  <i data-lucide="image" class="w-3.5 h-3.5 text-cyan-400"></i>
+                  <span>Cover Image (Auto-encodes LSB &amp; Robust)</span>
+                </label>
+                <div id="bench-dropzone" class="border-2 border-dashed border-slate-700 hover:border-cyan-400/80 rounded-2xl p-4 text-center cursor-pointer transition-all bg-slate-950/40 hover:bg-cyan-950/10 group">
+                  <input type="file" id="bench-image-input" accept="image/png,image/jpeg,image/bmp,image/webp" class="hidden">
+                  <div id="bench-dropzone-prompt" class="space-y-1.5 py-1">
+                    <i data-lucide="layers" class="w-7 h-7 mx-auto text-slate-500 group-hover:text-cyan-400 transition-colors"></i>
+                    <p class="text-xs text-slate-300">Click or drop cover image for Arena benchmark</p>
+                  </div>
+                  <div id="bench-dropzone-preview" class="hidden flex items-center space-x-3 p-2 bg-slate-900 rounded-xl border border-slate-700">
+                    <img id="bench-preview-img" class="w-12 h-12 object-cover rounded-lg border border-cyan-500/30" alt="Benchmark cover preview">
+                    <div class="text-left text-xs flex-1 min-w-0">
+                      <p id="bench-preview-name" class="font-medium text-slate-200 truncate">cover.png</p>
+                      <button type="button" id="btn-clear-bench" class="text-[11px] text-rose-400 hover:text-rose-300">Remove</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="bench-message" class="text-xs font-mono text-slate-300 font-semibold">Synchronized Test Payload</label>
+                <input type="text" id="bench-message" value="StegoLab_Arena_2026" placeholder="Payload embedded into both LSB & Robust..." class="w-full cyber-input rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 font-mono">
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="bench-key" class="text-xs font-mono text-slate-400 uppercase">Shared Stego-Key (Optional)</label>
+                <div class="relative">
+                  <input type="password" id="bench-key" placeholder="Optional AES-256-GCM key" class="w-full cyber-input rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 font-mono pr-10">
+                  <button type="button" id="btn-toggle-bench-key" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Toggle benchmark key visibility">
+                    <i data-lucide="eye" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Shared Attack Selection Dropdown & Intensity -->
+            <div class="space-y-1.5 pt-1 border-t border-slate-800/80">
+              <label for="attack-type" class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
                 <i data-lucide="zap" class="w-3.5 h-3.5 text-rose-400"></i>
                 <span>Distortion Type</span>
               </label>
-              <select id="attack-type" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 font-mono focus:outline-none" onchange="updateAttackSliders()">
+              <select id="attack-type" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 font-mono focus:outline-none">
                 <option value="jpeg">Lossy JPEG Compression (Q-factor)</option>
                 <option value="gaussian_noise">Gaussian Noise (Additive White Noise)</option>
-                <option value="noise">Salt & Pepper Impulse Noise</option>
+                <option value="noise">Salt &amp; Pepper Impulse Noise</option>
                 <option value="speckle">Multiplicative Speckle Noise</option>
                 <option value="gaussian_blur">Gaussian Low-Pass Filtering (Blur)</option>
                 <option value="median_blur">Median Non-linear Filter</option>
@@ -584,55 +734,38 @@
                 <option value="brightness">Radiometric Shift (Brightness)</option>
                 <option value="contrast">Contrast Scaling</option>
                 <option value="histogram_eq">CLAHE Histogram Equalization</option>
-                <option value="resize">Geometric Downscale & Upscale</option>
+                <option value="resize">Geometric Downscale &amp; Upscale</option>
                 <option value="rotate">Slight Geometric Rotation</option>
                 <option value="crop">Center / Boundary Cropping</option>
               </select>
             </div>
 
-            <!-- Intensity Slider -->
             <div class="space-y-2 bg-slate-950/80 p-3.5 rounded-xl border border-slate-800">
               <div class="flex justify-between items-center text-xs font-mono">
-                <span class="text-slate-400" id="attack-intensity-label">Quality Factor:</span>
+                <span class="text-slate-400" id="attack-intensity-label">JPEG Quality:</span>
                 <span id="attack-intensity-val" class="text-cyan-400 font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-700">75</span>
               </div>
-              <input type="range" id="attack-intensity" min="10" max="95" value="75" step="1" class="w-full accent-cyan-400 cursor-pointer" oninput="document.getElementById('attack-intensity-val').textContent = this.value">
+              <input type="range" id="attack-intensity" min="10" max="95" value="75" step="1" class="w-full accent-cyan-400 cursor-pointer">
             </div>
 
-            <!-- Mode Selector for Recovery -->
-            <div class="space-y-1.5">
-              <label class="text-xs font-mono text-slate-300 font-semibold">Recovery Mode to Test</label>
-              <div class="grid grid-cols-2 gap-2.5">
-                <label class="flex items-center space-x-2 p-2.5 rounded-xl border border-cyan-500/50 bg-cyan-950/20 cursor-pointer has-[:checked]:border-cyan-400">
-                  <input type="radio" name="attack-mode" value="lsb" checked class="text-cyan-500">
-                  <span class="text-xs font-mono text-slate-200">LSB Mode</span>
-                </label>
-                <label class="flex items-center space-x-2 p-2.5 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer has-[:checked]:border-cyan-400">
-                  <input type="radio" name="attack-mode" value="robust" class="text-cyan-500">
-                  <span class="text-xs font-mono text-slate-200">Robust Mode</span>
-                </label>
-              </div>
-            </div>
-
-            <!-- Key if encrypted -->
-            <div class="space-y-1.5">
-              <label class="text-xs font-mono text-slate-400 uppercase">Key (if encrypted)</label>
-              <input type="password" id="attack-key" placeholder="Optional" class="w-full cyber-input rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 font-mono">
-            </div>
-
-            <!-- Trigger Button -->
-            <button onclick="submitAttack()" class="w-full cyber-btn-danger text-white font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl shadow-rose-600/20 flex items-center justify-center space-x-2 cursor-pointer">
+            <!-- Action Buttons -->
+            <button type="button" id="btn-run-attack" class="w-full cyber-btn-danger text-white font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl shadow-rose-600/20 flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50">
               <i data-lucide="flame" class="w-4 h-4"></i>
-              <span>Simulate Attack & Test Recovery</span>
+              <span>Simulate Attack &amp; Test Recovery</span>
+            </button>
+            <button type="button" id="btn-run-benchmark" class="hidden w-full cyber-btn-primary text-slate-950 font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50">
+              <i data-lucide="swords" class="w-4 h-4"></i>
+              <span>Launch Head-to-Head Arena</span>
             </button>
 
           </div>
         </div>
 
-        <!-- Right Panel: Attack Impact Analysis -->
+        <!-- Right Panel: Single Impact OR Head-to-Head Arena -->
         <div class="lg:col-span-7 space-y-5">
-          <div class="glass-panel rounded-2xl p-6 space-y-5">
-            
+
+          <!-- Single Target Results -->
+          <div id="attack-single-results" class="glass-panel rounded-2xl p-6 space-y-5">
             <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
               <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-cyan-400 flex items-center space-x-2">
                 <i data-lucide="crosshair" class="w-4 h-4"></i>
@@ -641,17 +774,15 @@
               <span id="attack-recovery-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">Pending Execution</span>
             </div>
 
-            <!-- Attacked Image View -->
             <div class="bg-slate-950 rounded-2xl p-3 border border-slate-800/80 h-72 flex items-center justify-center shadow-inner relative overflow-hidden">
               <img id="attacked-preview-img" class="max-h-full max-w-full object-contain rounded-lg hidden shadow-lg" alt="Attacked Image">
               <div id="attacked-placeholder" class="text-center space-y-2">
                 <i data-lucide="shield-x" class="w-8 h-8 mx-auto text-slate-600"></i>
-                <p class="text-xs font-mono text-slate-500">Run an attack simulation on the left panel to inspect distorted canvas & residual damage</p>
+                <p class="text-xs font-mono text-slate-500">Run an attack simulation on the left panel to inspect distorted canvas &amp; residual damage</p>
               </div>
             </div>
 
-            <!-- Metrics Grid 4-Cards -->
-            <div class="grid grid-cols-4 gap-2.5">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center">
                 <p class="text-[9px] font-mono text-slate-400 uppercase">ATTACK MSE</p>
                 <p id="attack-metric-mse" class="text-sm font-extrabold font-mono text-rose-400 mt-0.5">&mdash;</p>
@@ -665,46 +796,157 @@
                 <p id="attack-metric-ssim" class="text-sm font-extrabold font-mono text-slate-100 mt-0.5">&mdash;</p>
               </div>
               <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center">
-                <p class="text-[9px] font-mono text-slate-400 uppercase">BIT ERROR (BER)</p>
+                <p class="text-[9px] font-mono text-slate-400 uppercase">PRE-ECC BER</p>
+                <p id="attack-channel-ber" class="text-sm font-extrabold font-mono text-indigo-300 mt-0.5">&mdash;</p>
+              </div>
+              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center col-span-2 sm:col-span-1">
+                <p class="text-[9px] font-mono text-slate-400 uppercase">POST-ECC BER</p>
                 <p id="attack-metric-ber" class="text-sm font-extrabold font-mono text-amber-400 mt-0.5">&mdash;</p>
               </div>
             </div>
 
-            <!-- Recovered Output -->
             <div class="bg-slate-950/90 rounded-2xl p-4 border border-slate-800 space-y-2 shadow-inner">
-              <div class="flex justify-between items-center text-xs font-mono">
+              <div class="flex flex-wrap justify-between items-center gap-2 text-xs font-mono">
                 <span class="text-slate-300 font-bold flex items-center space-x-1.5">
                   <i data-lucide="terminal" class="w-3.5 h-3.5 text-cyan-400"></i>
                   <span>Extracted Message Post-Attack:</span>
                 </span>
+                <span id="attack-ecc-summary" class="text-[10px] text-slate-400"></span>
               </div>
               <div id="attack-message-output" class="p-3.5 bg-slate-900 rounded-xl border border-slate-800 text-slate-200 font-mono text-xs whitespace-pre-wrap break-all min-h-[60px] leading-relaxed">
                 <span class="text-slate-500 italic">No attack executed yet...</span>
               </div>
             </div>
-
           </div>
-        </div>
 
+          <!-- Head-to-Head Arena Results -->
+          <div id="attack-benchmark-results" class="hidden glass-panel rounded-2xl p-6 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+              <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-cyan-400 flex items-center space-x-2">
+                <i data-lucide="swords" class="w-4 h-4"></i>
+                <span>Head-to-Head Arena: Spatial LSB vs DCT+QIM+RS</span>
+              </h2>
+              <span class="text-[10px] font-mono text-slate-400">Synchronized Attack Seed</span>
+            </div>
+
+            <div id="bench-verdict-banner" class="hidden p-3.5 rounded-xl border text-xs font-mono"></div>
+
+            <div id="bench-empty-placeholder" class="text-center py-12 space-y-2 border border-dashed border-slate-800 rounded-2xl bg-slate-950/50">
+              <i data-lucide="scale" class="w-8 h-8 mx-auto text-slate-600"></i>
+              <p class="text-xs font-mono text-slate-400">Select a cover image &amp; launch Head-to-Head Arena to benchmark both stego domains simultaneously.</p>
+            </div>
+
+            <div id="bench-cards-grid" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- LSB Arena Card -->
+              <div class="bg-slate-950/80 rounded-2xl p-4 border border-slate-800 space-y-3">
+                <div class="flex justify-between items-center">
+                  <span class="text-xs font-mono font-bold text-cyan-300">PRNG-LSB Spatial</span>
+                  <span id="bench-lsb-status" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-400">&mdash;</span>
+                </div>
+                <div class="h-40 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-center overflow-hidden p-1">
+                  <img id="bench-lsb-img" class="max-h-full max-w-full object-contain" alt="Attacked LSB Stego">
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[10px] font-mono">
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                    <span class="text-slate-500 block">Encode PSNR</span>
+                    <span id="bench-lsb-enc-psnr" class="text-slate-200 font-bold">&mdash;</span>
+                  </div>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                    <span class="text-slate-500 block">Attack PSNR</span>
+                    <span id="bench-lsb-att-psnr" class="text-cyan-300 font-bold">&mdash;</span>
+                  </div>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                    <span class="text-slate-500 block">Pre-ECC BER</span>
+                    <span id="bench-lsb-channel-ber" class="text-indigo-300 font-bold">&mdash;</span>
+                  </div>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                    <span class="text-slate-500 block">Post-ECC BER</span>
+                    <span id="bench-lsb-ber" class="text-amber-400 font-bold">&mdash;</span>
+                  </div>
+                </div>
+                <div id="bench-lsb-output" class="p-2.5 bg-slate-900 rounded-xl border border-slate-800 text-[11px] font-mono break-all min-h-[44px] text-slate-300">&mdash;</div>
+              </div>
+
+              <!-- Robust Arena Card -->
+              <div class="bg-slate-950/80 rounded-2xl p-4 border border-slate-800 space-y-3">
+                <div class="flex justify-between items-center">
+                  <span class="text-xs font-mono font-bold text-emerald-300">Robust DCT+QIM+RS</span>
+                  <span id="bench-robust-status" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-400">&mdash;</span>
+                </div>
+                <div class="h-40 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-center overflow-hidden p-1">
+                  <img id="bench-robust-img" class="max-h-full max-w-full object-contain" alt="Attacked Robust Stego">
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[10px] font-mono">
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                    <span class="text-slate-500 block">Encode PSNR</span>
+                    <span id="bench-robust-enc-psnr" class="text-slate-200 font-bold">&mdash;</span>
+                  </div>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                    <span class="text-slate-500 block">Attack PSNR</span>
+                    <span id="bench-robust-att-psnr" class="text-cyan-300 font-bold">&mdash;</span>
+                  </div>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                    <span class="text-slate-500 block">Pre-ECC BER</span>
+                    <span id="bench-robust-channel-ber" class="text-indigo-300 font-bold">&mdash;</span>
+                  </div>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                    <span class="text-slate-500 block">Post-ECC BER</span>
+                    <span id="bench-robust-ber" class="text-emerald-400 font-bold">&mdash;</span>
+                  </div>
+                </div>
+                <div id="bench-robust-ecc" class="text-[10px] font-mono text-emerald-400 px-1">&mdash;</div>
+                <div id="bench-robust-output" class="p-2.5 bg-slate-900 rounded-xl border border-slate-800 text-[11px] font-mono break-all min-h-[44px] text-slate-300">&mdash;</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
       </div>
     </section>
 
   </main>
+
+  <!-- Bitplane Lightbox Modal -->
+  <div id="bitplane-modal" class="hidden fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="bitplane-modal-title">
+    <div id="bitplane-modal-backdrop" class="absolute inset-0"></div>
+    <div class="relative z-10 w-full max-w-2xl glass-panel rounded-2xl p-5 space-y-4 border border-cyan-500/40 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 id="bitplane-modal-title" class="text-sm font-mono font-bold text-cyan-300">Bitplane Zoom</h3>
+          <p id="bitplane-modal-desc" class="text-[11px] font-mono text-slate-400"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a id="bitplane-modal-download" href="#" download="bitplane.png" class="px-3 py-1.5 rounded-xl text-xs font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 hover:bg-cyan-500/25 flex items-center space-x-1.5">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Save Plane</span>
+          </a>
+          <button type="button" id="bitplane-modal-close" class="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700" aria-label="Close modal">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <div class="bg-slate-950 rounded-xl border border-slate-800 p-3 flex items-center justify-center max-h-[70vh] overflow-hidden">
+        <img id="bitplane-modal-img" class="max-h-[64vh] max-w-full object-contain rounded" alt="Bitplane full-size view">
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[100] space-y-2 max-w-sm w-full pointer-events-none px-4 sm:px-0" aria-live="polite"></div>
 
   <!-- Modern Cyber Footer -->
   <footer class="border-t border-slate-800/80 py-5 bg-[#070d19]/80 backdrop-blur text-center text-xs font-mono text-slate-500">
     <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2">
       <div class="flex items-center space-x-2">
         <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
-        <span>StegoLab v3.0 &bull; Dual-Domain Steganography & Robustness Research Suite</span>
+        <span>StegoLab v4.0 &bull; Dual-Domain Steganography &amp; Robustness Research Suite</span>
       </div>
       <div class="text-[11px] text-slate-400">
-        Localhost Engine &bull; Zero CDN Dependency &bull; AES-256-GCM &bull; Reed-Solomon
+        Localhost Engine &bull; Zero CDN Dependency &bull; AES-256-GCM (600k PBKDF2) &bull; Reed-Solomon
       </div>
     </div>
   </footer>
 
   <script src="/static/js/app.js"></script>
-  <script>lucide.createIcons();</script>
 </body>
 </html>

@@ -24,9 +24,11 @@ from __future__ import annotations
 
 import base64
 import io
+import logging
 import math
 import struct
 import os
+import zlib
 from typing import Optional, Tuple, List, Dict, Any
 
 import cv2
@@ -38,15 +40,30 @@ from reedsolo import RSCodec, ReedSolomonError
 
 import security
 
+logger = logging.getLogger(__name__)
+
 # ---------------------------------------------------------------------------
 #  Constants
 # ---------------------------------------------------------------------------
 MAX_PIXELS = 8_000_000       # 8 Megapixels safety limit against decompression bombs
-HEADER_BITS = 32          # 4 bytes = uint32 payload length in bytes
-HEADER_REP  = 7           # Repetition factor for header protection
+MAX_UPLOAD_BYTES = 32 * 1024 * 1024
+
+# LSB framed header: magic "SL" (2B) | flags (1B) | uint32 len (4B) | crc8 (1B)
+LSB_MAGIC = b"SL"
+LSB_HEADER_BYTES = 8
+LSB_HEADER_BITS = LSB_HEADER_BYTES * 8
+LSB_HEADER_SEED = 0x534C484420260101
+LSB_DEFAULT_SEED = 0x534C444620260101
+FLAG_ENCRYPTED = 0x01
+FLAG_KEYED_SCATTER = 0x02
+LSB_SUPPORTED_FLAGS = FLAG_ENCRYPTED | FLAG_KEYED_SCATTER
+
+HEADER_BITS = 32                               # 4 bytes = uint32 payload length in bytes
+HEADER_REP  = 7                                # Repetition factor for header protection
 HEADER_TOTAL_BITS = HEADER_BITS * HEADER_REP   # 224 bits
 
 RS_NSYM = 50              # Reed-Solomon redundancy symbols per RS block
+RS_DATA_K = 255 - RS_NSYM # 205 data bytes per RS block
 DCT_BLOCK = 8
 
 # Mid-frequency zigzag indices inside an 8×8 DCT block (positions 9–30)
@@ -60,7 +77,7 @@ _ZIGZAG_ORDER = [
     (7,2),(7,3),(6,4),(5,5),(4,6),(3,7),(4,7),(5,6),
     (6,5),(7,4),(7,5),(6,6),(5,7),(6,7),(7,6),(7,7),
 ]
-MID_FREQ_INDICES = _ZIGZAG_ORDER[3:18]  # 21 coefficients per block
+MID_FREQ_INDICES = _ZIGZAG_ORDER[3:18]  # 15 mid-frequency coefficients per block
 DCT_EMBED_STRENGTH = 50.0  # QIM quantisation step (Δ)
 
 _rs = RSCodec(RS_NSYM)
@@ -96,31 +113,86 @@ def _qim_decode(coeff: float, delta: float) -> int:
 # ============================================================================
 
 def _bytes_to_bits(data: bytes) -> List[int]:
-    bits: List[int] = []
-    for byte in data:
-        for i in range(7, -1, -1):
-            bits.append((byte >> i) & 1)
-    return bits
+    if not data:
+        return []
+    return np.unpackbits(np.frombuffer(data, dtype=np.uint8)).tolist()
 
 
 def _bits_to_bytes(bits: List[int]) -> bytes:
-    out = bytearray()
-    for i in range(0, len(bits), 8):
-        byte = 0
-        for b in bits[i:i+8]:
-            byte = (byte << 1) | b
-        out.append(byte)
-    return bytes(out)
+    if not bits:
+        return b""
+    arr = np.asarray(bits, dtype=np.uint8) & 1
+    rem = arr.size % 8
+    if rem:
+        arr = np.pad(arr, (0, 8 - rem))
+    return np.packbits(arr).tobytes()
 
 
 def _majority_vote(repeated_bits: List[int], rep: int) -> List[int]:
     """Decode *repeated_bits* using majority-vote with factor *rep*."""
+    if not repeated_bits:
+        return []
+    arr = np.asarray(repeated_bits, dtype=np.uint8).reshape(-1, rep)
     threshold = rep // 2 + 1
-    result: List[int] = []
-    for i in range(0, len(repeated_bits), rep):
-        chunk = repeated_bits[i:i + rep]
-        result.append(1 if sum(chunk) >= threshold else 0)
-    return result
+    return (arr.sum(axis=1) >= threshold).astype(np.uint8).tolist()
+
+
+def _crc8(data: bytes) -> int:
+    crc = 0
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x07) & 0xFF if (crc & 0x80) else (crc << 1) & 0xFF
+    return crc
+
+
+def _crc4(data: bytes) -> int:
+    return zlib.crc32(data) & 0x0F
+
+
+def _skip_positions(raw_indices: np.ndarray, sorted_excluded: np.ndarray) -> np.ndarray:
+    out = raw_indices.astype(np.int64).copy()
+    for exc in sorted_excluded:
+        out[out >= exc] += 1
+    return out
+
+
+def _lsb_header_positions(total_channels: int) -> np.ndarray:
+    if total_channels < LSB_HEADER_BITS:
+        raise ValueError("Image too small to hold LSB header.")
+    rng = np.random.default_rng(LSB_HEADER_SEED)
+    return rng.choice(total_channels, size=LSB_HEADER_BITS, replace=False)
+
+
+def _lsb_payload_positions(
+    total_channels: int,
+    header_pos: np.ndarray,
+    bit_count: int,
+    seed_key: Optional[str] = None,
+) -> np.ndarray:
+    if bit_count <= 0:
+        return np.empty(0, dtype=np.int64)
+    available = total_channels - header_pos.size
+    if bit_count > available:
+        raise ValueError("Payload exceeds available LSB channels.")
+    seed = security.derive_scatter_seed(seed_key, domain="lsb") if seed_key else LSB_DEFAULT_SEED
+    rng = np.random.default_rng(seed)
+    raw_pos = rng.choice(available, size=bit_count, replace=False)
+    return _skip_positions(raw_pos, np.sort(header_pos))
+
+
+def _pack_lsb_header(payload_len: int, flags: int) -> bytes:
+    body = struct.pack(">2sBI", LSB_MAGIC, flags & 0xFF, payload_len)
+    return body + bytes([_crc8(body)])
+
+
+def _unpack_lsb_header(hdr_bytes: bytes) -> Optional[Tuple[int, int]]:
+    if len(hdr_bytes) != LSB_HEADER_BYTES:
+        return None
+    magic, flags, length, crc = struct.unpack(">2sBIB", hdr_bytes)
+    if magic != LSB_MAGIC or crc != _crc8(hdr_bytes[:-1]) or (flags & ~LSB_SUPPORTED_FLAGS):
+        return None
+    return flags, length
 
 
 # ============================================================================
@@ -139,7 +211,29 @@ def _ensure_rgb(img: np.ndarray) -> np.ndarray:
 
 
 def _img_from_file(file_bytes: bytes) -> np.ndarray:
-    """Decode uploaded file bytes to an RGB numpy array."""
+    """Check image signature and dimensions before allocating decoded pixels."""
+    if not file_bytes:
+        raise ValueError("Uploaded image is empty.")
+    if len(file_bytes) > MAX_UPLOAD_BYTES:
+        raise ValueError("Uploaded image exceeds 32 MB safety limit.")
+
+    try:
+        with Image.open(io.BytesIO(file_bytes)) as pil_img:
+            if (pil_img.format or "").upper() not in {"PNG", "JPEG", "BMP", "WEBP"}:
+                raise ValueError("Unsupported image format. Allowed: PNG, JPEG, BMP, WebP.")
+            width, height = pil_img.size
+            if width <= 0 or height <= 0 or width * height > MAX_PIXELS:
+                raise ValueError(
+                    f"Image dimensions ({width}x{height}) exceed safety limit ({MAX_PIXELS:,} pixels)."
+                )
+            pil_img.verify()
+    except Image.DecompressionBombError as exc:
+        raise ValueError(f"Image exceeds safety limit ({MAX_PIXELS:,} pixels).") from exc
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("Cannot decode image file.") from exc
+
     arr = np.frombuffer(file_bytes, dtype=np.uint8)
     img = cv2.imdecode(arr, cv2.IMREAD_UNCHANGED)
     if img is None:
@@ -179,7 +273,7 @@ def capacity_lsb(img: np.ndarray) -> int:
     """Max embeddable payload bytes in LSB mode (1 bit per RGB channel)."""
     h, w = img.shape[:2]
     total_bits = h * w * 3
-    overhead_bits = HEADER_BITS
+    overhead_bits = LSB_HEADER_BITS
     return max(0, (total_bits - overhead_bits) // 8)
 
 
@@ -236,6 +330,10 @@ def lsb_encode(
     cover: np.ndarray,
     payload_bytes: bytes,
     *,
+    seed_key: Optional[str] = None,
+    encrypted: bool = False,
+    plaintext_sample: Optional[str] = None,
+    compressed: bool = False,
     trace_chars: int = 3,
     trace_pixels: int = 8,
 ) -> Tuple[np.ndarray, Dict[str, Any]]:
@@ -252,35 +350,78 @@ def lsb_encode(
             f"Max capacity: {max_bytes} bytes."
         )
 
-    header = struct.pack(">I", len(payload_bytes))
-    bitstream = _bytes_to_bits(header) + _bytes_to_bits(payload_bytes)
-
-    trace = _build_trace(img, payload_bytes, bitstream, trace_chars, trace_pixels)
+    flags = (FLAG_ENCRYPTED if encrypted else 0) | (FLAG_KEYED_SCATTER if seed_key else 0)
+    header = _pack_lsb_header(len(payload_bytes), flags)
+    hdr_bits = np.unpackbits(np.frombuffer(header, dtype=np.uint8))
+    pay_bits = (
+        np.unpackbits(np.frombuffer(payload_bytes, dtype=np.uint8))
+        if payload_bytes else np.empty(0, dtype=np.uint8)
+    )
 
     flat = img.reshape(-1)
-    for idx, bit in enumerate(bitstream):
-        flat[idx] = (int(flat[idx]) & 0xFE) | bit
+    hdr_pos = _lsb_header_positions(flat.size)
+    pay_pos = _lsb_payload_positions(flat.size, hdr_pos, pay_bits.size, seed_key=seed_key)
+    all_pos = np.concatenate([hdr_pos, pay_pos])
+    all_bits = np.concatenate([hdr_bits, pay_bits])
+
+    trace = _build_trace(
+        cover,
+        payload_bytes,
+        all_bits.tolist(),
+        trace_chars,
+        trace_pixels,
+        mode="lsb",
+        pixel_positions=all_pos,
+        plaintext_sample=plaintext_sample,
+        encrypted=encrypted,
+        compressed=compressed,
+    )
+
+    flat[all_pos] = (flat[all_pos] & 0xFE) | all_bits
     img = flat.reshape(h, w, c)
 
     return img, trace
 
 
-def lsb_decode(stego: np.ndarray) -> bytes:
-    """Extract hidden payload from an LSB-encoded *stego* image."""
+def _lsb_decode_with_meta(
+    stego: np.ndarray,
+    seed_key: Optional[str] = None,
+) -> Tuple[bytes, Dict[str, Any]]:
     flat = stego.reshape(-1)
+    if flat.size < LSB_HEADER_BITS:
+        raise ValueError("Image too small to contain an LSB header.")
 
-    header_bits = [int(flat[i]) & 1 for i in range(HEADER_BITS)]
-    length = struct.unpack(">I", _bits_to_bytes(header_bits))[0]
+    hdr_pos = _lsb_header_positions(flat.size)
+    hdr_bits = flat[hdr_pos] & 1
+    hdr_bytes = np.packbits(hdr_bits).tobytes()
+    parsed = _unpack_lsb_header(hdr_bytes)
+    if parsed is None:
+        return b"", {"valid_header": False, "encrypted": False, "keyed_scatter": False, "length": 0}
 
+    flags, length = parsed
+    meta = {
+        "valid_header": True,
+        "encrypted": bool(flags & FLAG_ENCRYPTED),
+        "keyed_scatter": bool(flags & FLAG_KEYED_SCATTER),
+        "length": length,
+    }
     if length == 0:
-        return b""
+        return b"", meta
 
-    total_bits = HEADER_BITS + length * 8
-    if total_bits > flat.size:
+    needed_bits = length * 8
+    if needed_bits > (flat.size - LSB_HEADER_BITS):
         raise ValueError("Stego image is too small or header is corrupted.")
 
-    payload_bits = [int(flat[i]) & 1 for i in range(HEADER_BITS, total_bits)]
-    return _bits_to_bytes(payload_bits)
+    use_seed = seed_key if (flags & FLAG_KEYED_SCATTER) else None
+    pay_pos = _lsb_payload_positions(flat.size, hdr_pos, needed_bits, seed_key=use_seed)
+    pay_bits = flat[pay_pos] & 1
+    return np.packbits(pay_bits).tobytes(), meta
+
+
+def lsb_decode(stego: np.ndarray, *, seed_key: Optional[str] = None) -> bytes:
+    """Extract hidden payload from an LSB-encoded *stego* image."""
+    data, _ = _lsb_decode_with_meta(stego, seed_key=seed_key)
+    return data
 
 
 # ============================================================================
@@ -291,6 +432,9 @@ def robust_encode(
     cover: np.ndarray,
     payload_bytes: bytes,
     *,
+    encrypted: bool = False,
+    plaintext_sample: Optional[str] = None,
+    compressed: bool = False,
     trace_chars: int = 3,
     trace_pixels: int = 8,
 ) -> Tuple[np.ndarray, Dict[str, Any]]:
@@ -350,6 +494,7 @@ def robust_encode(
     ycrcb = cv2.cvtColor(img.astype(np.uint8), cv2.COLOR_RGB2YCrCb).astype(np.float64)
     Y = ycrcb[:, :, 0]
 
+    dct_coeffs_preview: List[Dict[str, Any]] = []
     bit_idx = 0
     for brow in range(num_bh):
         for bcol in range(num_bw):
@@ -362,9 +507,18 @@ def robust_encode(
             for (zr, zc) in MID_FREQ_INDICES:
                 if bit_idx >= len(bitstream):
                     break
+                orig_c = float(dct_block[zr, zc])
                 dct_block[zr, zc] = _qim_embed(
-                    dct_block[zr, zc], bitstream[bit_idx], DCT_EMBED_STRENGTH
+                    orig_c, bitstream[bit_idx], DCT_EMBED_STRENGTH
                 )
+                if len(dct_coeffs_preview) < 8:
+                    dct_coeffs_preview.append({
+                        "block": f"({brow},{bcol})",
+                        "coord": f"({zr},{zc})",
+                        "before": round(orig_c, 2),
+                        "after": round(float(dct_block[zr, zc]), 2),
+                        "bit": int(bitstream[bit_idx]),
+                    })
                 bit_idx += 1
 
             Y[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK] = idctn(dct_block, type=2, norm="ortho")
@@ -373,36 +527,52 @@ def robust_encode(
     stego = cv2.cvtColor(np.clip(ycrcb, 0, 255).astype(np.uint8), cv2.COLOR_YCrCb2RGB)
 
     # --- Animation trace ---
-    trace_bits = _bytes_to_bits(header) + _bytes_to_bits(payload_bytes[:trace_chars])
-    trace = _build_trace(cover, payload_bytes, trace_bits, trace_chars, trace_pixels, mode="robust")
+    trace_bits = _bytes_to_bits(payload_bytes[:trace_chars])
+    trace = _build_trace(
+        cover,
+        payload_bytes,
+        trace_bits,
+        trace_chars,
+        trace_pixels,
+        mode="robust",
+        plaintext_sample=plaintext_sample,
+        encrypted=encrypted,
+        compressed=compressed,
+        dct_preview={
+            "delta": DCT_EMBED_STRENGTH,
+            "header_rep": HEADER_REP,
+            "header_total_bits": HEADER_TOTAL_BITS,
+            "rs_nsym": RS_NSYM,
+            "rs_encoded_bytes": len(rs_encoded),
+            "coeffs": dct_coeffs_preview,
+        },
+    )
 
     return stego, trace
 
 
-def robust_decode(stego: np.ndarray) -> Tuple[bytes, Dict[str, Any]]:
-    """Extract hidden payload from a DCT+QIM+ECC encoded *stego* image.
-
-    Returns ``(payload_bytes, ecc_stats)`` where *ecc_stats* is a dict
-    containing ``detected``, ``corrected``, ``residual``, and ``success``.
-    """
+def _robust_extract_all_bits(stego: np.ndarray, max_bits: Optional[int] = None) -> List[int]:
     img = stego.copy().astype(np.float64)
     h, w, _ = img.shape
-
     ycrcb = cv2.cvtColor(img.astype(np.uint8), cv2.COLOR_RGB2YCrCb).astype(np.float64)
     Y = ycrcb[:, :, 0]
-
     num_bh = h // DCT_BLOCK
     num_bw = w // DCT_BLOCK
-
-    # --- Extract all bits via QIM ---
     all_bits: List[int] = []
     for brow in range(num_bh):
         for bcol in range(num_bw):
+            if max_bits is not None and len(all_bits) >= max_bits:
+                return all_bits[:max_bits]
             r0, c0 = brow * DCT_BLOCK, bcol * DCT_BLOCK
             block = Y[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK].copy()
             dct_block = dctn(block, type=2, norm="ortho")
             for (zr, zc) in MID_FREQ_INDICES:
                 all_bits.append(_qim_decode(dct_block[zr, zc], DCT_EMBED_STRENGTH))
+    return all_bits[:max_bits] if max_bits is not None else all_bits
+
+
+def _robust_decode_with_meta(stego: np.ndarray) -> Tuple[bytes, Dict[str, Any], Dict[str, Any]]:
+    all_bits = _robust_extract_all_bits(stego)
 
     if len(all_bits) < HEADER_TOTAL_BITS:
         raise ValueError("Image too small to contain a robust payload header.")
@@ -411,13 +581,19 @@ def robust_decode(stego: np.ndarray) -> Tuple[bytes, Dict[str, Any]]:
     raw_header = all_bits[:HEADER_TOTAL_BITS]
     header_bits = _majority_vote(raw_header, HEADER_REP)
     orig_len = struct.unpack(">I", _bits_to_bytes(header_bits))[0]
+    meta = {
+        "valid_header": False,
+        "encrypted": False,
+        "length": orig_len,
+        "total_bits": HEADER_TOTAL_BITS,
+    }
 
     ecc_stats: Dict[str, Any] = {
         "detected": 0, "corrected": 0, "residual": 0, "success": True,
     }
 
     if orig_len == 0:
-        return b"", ecc_stats
+        return b"", ecc_stats, meta
 
     # --- Sanity check: prevent freeze / OOM from corrupted header ---
     max_possible = capacity_robust(stego)
@@ -431,8 +607,10 @@ def robust_decode(stego: np.ndarray) -> Tuple[bytes, Dict[str, Any]]:
         )
 
     # --- Decode RS-encoded payload ---
-    rs_encoded_len = len(bytes(_rs.encode(b"\x00" * orig_len)))
+    num_blocks = math.ceil(orig_len / RS_DATA_K)
+    rs_encoded_len = orig_len + num_blocks * RS_NSYM
     total_bits_needed = HEADER_TOTAL_BITS + rs_encoded_len * 8
+    meta["total_bits"] = total_bits_needed
     if total_bits_needed > len(all_bits):
         raise ValueError("Not enough data bits in image for the declared payload length.")
 
@@ -448,6 +626,9 @@ def robust_decode(stego: np.ndarray) -> Tuple[bytes, Dict[str, Any]]:
         ecc_stats["corrected"] = num_errors
         ecc_stats["residual"] = 0
         ecc_stats["success"] = True
+        meta["valid_header"] = True
+        meta["encrypted"] = decoded.startswith(security.V2_MAGIC)
+        meta["length"] = len(decoded)
     except ReedSolomonError:
         decoded = rs_bytes[:orig_len]
         ecc_stats["detected"] = -1
@@ -455,6 +636,12 @@ def robust_decode(stego: np.ndarray) -> Tuple[bytes, Dict[str, Any]]:
         ecc_stats["residual"] = -1
         ecc_stats["success"] = False
 
+    return decoded, ecc_stats, meta
+
+
+def robust_decode(stego: np.ndarray) -> Tuple[bytes, Dict[str, Any]]:
+    """Extract hidden payload from a DCT+QIM+ECC encoded *stego* image."""
+    decoded, ecc_stats, _ = _robust_decode_with_meta(stego)
     return decoded, ecc_stats
 
 
@@ -469,40 +656,68 @@ def _build_trace(
     n_chars: int,
     n_pixels: int,
     mode: str = "lsb",
+    *,
+    pixel_positions: Optional[np.ndarray] = None,
+    plaintext_sample: Optional[str] = None,
+    encrypted: bool = False,
+    compressed: bool = False,
+    dct_preview: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Construct animation data for the frontend visualiser."""
-    sample_text = payload_bytes[:n_chars].decode("utf-8", errors="replace")
-    sample_bits = bitstream[:n_chars * 8]
+    if plaintext_sample is not None:
+        sample_text = plaintext_sample[:n_chars]
+        sample_bits = _bytes_to_bits(sample_text.encode("utf-8")[:n_chars])
+    else:
+        sample_text = payload_bytes[:n_chars].decode("utf-8", errors="replace")
+        sample_bits = bitstream[:n_chars * 8]
+
     flat = cover.reshape(-1)
 
     original_pixels: List[Dict[str, Any]] = []
     modified_pixels: List[Dict[str, Any]] = []
 
-    for i in range(min(n_pixels * 3, len(bitstream), flat.size)):
-        px_idx = i // 3
-        ch = ["R", "G", "B"][i % 3]
-        orig_val = int(flat[i])
-        mod_val = (orig_val & 0xFE) | bitstream[i]
+    if pixel_positions is None:
+        positions = np.arange(min(n_pixels * 3, len(bitstream), flat.size), dtype=np.int64)
+    else:
+        limit = min(n_pixels * 3, len(bitstream), int(pixel_positions.size))
+        positions = pixel_positions[:limit]
+
+    for idx_in_stream, flat_idx in enumerate(positions):
+        flat_int = int(flat_idx)
+        px_idx = flat_int // 3
+        ch = ["R", "G", "B"][flat_int % 3]
+        orig_val = int(flat[flat_int])
+        bit = int(bitstream[idx_in_stream]) & 1
+        mod_val = (orig_val & 0xFE) | bit
+        orig_bin = format(orig_val, "08b")
+        mod_bin = format(mod_val, "08b")
         original_pixels.append({
             "pixel": px_idx,
             "channel": ch,
             "value": orig_val,
-            "binary": format(orig_val, "08b"),
+            "binary": orig_bin,
         })
         modified_pixels.append({
             "pixel": px_idx,
             "channel": ch,
+            "orig_value": orig_val,
+            "orig_binary": orig_bin,
             "value": mod_val,
-            "binary": format(mod_val, "08b"),
-            "embedded_bit": bitstream[i],
+            "binary": mod_bin,
+            "embedded_bit": bit,
+            "changed": orig_val != mod_val,
         })
 
     return {
         "mode": mode,
+        "encrypted": encrypted,
+        "compressed": compressed,
         "sample_text": sample_text,
+        "ciphertext_hex": payload_bytes[:16].hex() if encrypted else "",
         "sample_bits": sample_bits,
         "original_pixels": original_pixels,
         "modified_pixels": modified_pixels,
+        "dct_preview": dct_preview,
     }
 
 
@@ -533,6 +748,19 @@ def compute_metrics(cover: np.ndarray, stego: np.ndarray) -> Dict[str, float]:
     }
 
 
+def compute_residual_heatmap_b64(cover: np.ndarray, stego: np.ndarray, gain: int = 25) -> Tuple[str, int, float]:
+    """Generate 25x amplified Inferno difference map between cover and stego."""
+    diff = np.abs(cover.astype(np.int16) - stego.astype(np.int16))
+    mag = np.max(diff, axis=2)
+    changed_pixels = int(np.count_nonzero(mag))
+    total_pixels = int(mag.size)
+    changed_pct = round((changed_pixels / total_pixels) * 100.0, 2) if total_pixels else 0.0
+    scaled = np.clip(mag * gain, 0, 255).astype(np.uint8)
+    bgr_map = cv2.applyColorMap(scaled, cv2.COLORMAP_INFERNO)
+    rgb_map = cv2.cvtColor(bgr_map, cv2.COLOR_BGR2RGB)
+    return _img_to_png_b64(rgb_map), changed_pixels, changed_pct
+
+
 def compute_ber(original_bits: List[int], recovered_bits: List[int]) -> float:
     """Compute Bit Error Rate between two bit sequences (0.0 to 1.0)."""
     if len(original_bits) == 0:
@@ -548,22 +776,35 @@ def compute_ber(original_bits: List[int], recovered_bits: List[int]) -> float:
 #  Bitplane Extraction
 # ============================================================================
 
-def extract_bitplanes(img: np.ndarray) -> List[np.ndarray]:
+def extract_bitplanes(img: np.ndarray, channel: str = "luma") -> List[np.ndarray]:
     """Return 8 binary images for bitplanes 0 (LSB) through 7 (MSB)."""
-    gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+    ch = (channel or "luma").lower()
+    if ch == "r":
+        source = img[:, :, 0]
+    elif ch == "g":
+        source = img[:, :, 1]
+    elif ch == "b":
+        source = img[:, :, 2]
+    elif ch == "luma":
+        source = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+    else:
+        raise ValueError(f"Unsupported bitplane channel: {channel!r}. Use luma, r, g, or b.")
+
     planes: List[np.ndarray] = []
     for bit in range(8):
-        plane = ((gray >> bit) & 1) * 255
+        plane = ((source >> bit) & 1) * 255
         planes.append(plane.astype(np.uint8))
     return planes
 
 
-def bitplanes_to_b64(img: np.ndarray) -> List[str]:
+def bitplanes_to_b64(img: np.ndarray, channel: str = "luma") -> List[str]:
     """Return list of 8 base64-encoded PNG strings for each bitplane."""
-    planes = extract_bitplanes(img)
+    planes = extract_bitplanes(img, channel=channel)
     result: List[str] = []
     for plane in planes:
         ok, buf = cv2.imencode(".png", plane)
+        if not ok:
+            raise RuntimeError("Bitplane PNG encoding failed.")
         result.append(base64.b64encode(buf.tobytes()).decode("ascii"))
     return result
 
@@ -603,14 +844,15 @@ def attack_speckle_noise(img: np.ndarray, var: float = 0.04) -> np.ndarray:
 
 def attack_gaussian_blur(img: np.ndarray, sigma: float = 1.0) -> np.ndarray:
     """Gaussian blur with given *sigma*."""
-    ksize = int(sigma * 6) | 1
-    ksize = max(ksize, 3)
+    if sigma <= 0:
+        return img.copy()
+    ksize = min(91, max(int(sigma * 6) | 1, 3))
     return cv2.GaussianBlur(img, (ksize, ksize), sigma)
 
 
 def attack_median_blur(img: np.ndarray, ksize: float = 3.0) -> np.ndarray:
     """Median blur with kernel *ksize* (rounded to nearest odd integer)."""
-    k = int(ksize)
+    k = min(21, max(3, int(ksize)))
     if k % 2 == 0:
         k += 1
     k = max(k, 3)
@@ -629,8 +871,10 @@ def attack_sharpen(img: np.ndarray, amount: float = 1.5) -> np.ndarray:
 def attack_jpeg(img: np.ndarray, quality: float = 50.0) -> np.ndarray:
     """Simulate JPEG compression at the given *quality* (1-100)."""
     img_bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
-    encode_params = [int(cv2.IMWRITE_JPEG_QUALITY), int(quality)]
+    encode_params = [int(cv2.IMWRITE_JPEG_QUALITY), int(np.clip(round(quality), 1, 100))]
     ok, buf = cv2.imencode(".jpg", img_bgr, encode_params)
+    if not ok:
+        raise RuntimeError("JPEG compression simulation failed.")
     decoded = cv2.imdecode(np.frombuffer(buf, dtype=np.uint8), cv2.IMREAD_COLOR)
     return cv2.cvtColor(decoded, cv2.COLOR_BGR2RGB)
 
@@ -645,7 +889,10 @@ def attack_rotate(img: np.ndarray, angle: float = 5.0) -> np.ndarray:
 def attack_crop(img: np.ndarray, fraction: float = 0.1) -> np.ndarray:
     """Crop *fraction* from each edge, then resize back to original dims."""
     h, w = img.shape[:2]
-    dh, dw = int(h * fraction), int(w * fraction)
+    dh = min(int(h * fraction), max(0, (h - 2) // 2))
+    dw = min(int(w * fraction), max(0, (w - 2) // 2))
+    if dh == 0 and dw == 0:
+        return img.copy()
     cropped = img[dh:h-dh, dw:w-dw].copy()
     return cv2.resize(cropped, (w, h), interpolation=cv2.INTER_LINEAR)
 
@@ -695,12 +942,29 @@ def apply_attack(img: np.ndarray, attack_type: str, intensity: float) -> np.ndar
     fn = ATTACKS.get(attack_type)
     if fn is None:
         raise ValueError(f"Unknown attack type: {attack_type!r}")
-    return fn(img, intensity)
+    if not math.isfinite(float(intensity)):
+        raise ValueError("Attack intensity must be finite.")
+    bounds = {
+        "brightness": (-255, 255), "gaussian_noise": (0, 100), "noise": (0, 0.5),
+        "speckle": (0, 1), "gaussian_blur": (0, 15), "blur": (0, 15),
+        "median_blur": (3, 21), "sharpen": (0, 10), "jpeg": (1, 100),
+        "rotate": (-180, 180), "crop": (0, 0.45), "contrast": (0.1, 5),
+        "histogram_eq": (0, 10), "resize": (0.05, 2),
+    }
+    low, high = bounds[attack_type]
+    return fn(img, float(np.clip(float(intensity), low, high)))
 
 
 # ============================================================================
 #  High-Level Encode / Decode (used by Flask routes)
 # ============================================================================
+
+def _decrypt_payload(raw: bytes, key: str, mode: str) -> str:
+    """Decrypt v2 envelope with domain-bound AAD, or legacy v1 blob without AAD."""
+    if raw.startswith(security.V2_MAGIC):
+        return security.decrypt(raw, key, aad=f"stegolab:{mode}:v2".encode("ascii"))
+    return security.decrypt(raw, key)
+
 
 def encode(
     cover_bytes: bytes,
@@ -709,27 +973,52 @@ def encode(
     key: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Full encode pipeline. Returns dict with base64 stego image, metrics, trace."""
+    if mode not in {"lsb", "robust"}:
+        raise ValueError("Mode must be 'lsb' or 'robust'.")
     cover = _img_from_file(cover_bytes)
 
+    encrypted = bool(key)
+    compressed = False
     if key:
-        payload = security.encrypt(message, key)
+        payload = security.encrypt(message, key, aad=f"stegolab:{mode}:v2".encode("ascii"))
+        compressed = bool(payload.startswith(security.V2_MAGIC) and (payload[4] & security.FLAG_COMPRESSED))
     else:
         payload = message.encode("utf-8")
 
     if mode == "robust":
-        stego, trace = robust_encode(cover, payload)
+        stego, trace = robust_encode(
+            cover,
+            payload,
+            encrypted=encrypted,
+            plaintext_sample=message,
+            compressed=compressed,
+        )
         cap = capacity_robust(cover)
     else:
-        stego, trace = lsb_encode(cover, payload)
+        stego, trace = lsb_encode(
+            cover,
+            payload,
+            seed_key=key,
+            encrypted=encrypted,
+            plaintext_sample=message,
+            compressed=compressed,
+        )
         cap = capacity_lsb(cover)
 
     metrics = compute_metrics(cover, stego)
+    heatmap_b64, changed_px, changed_pct = compute_residual_heatmap_b64(cover, stego)
 
     return {
         "stego_image_base64": _img_to_png_b64(stego),
+        "heatmap_image_base64": heatmap_b64,
+        "modified_pixels_count": changed_px,
+        "modified_ratio_pct": changed_pct,
         "metrics": metrics,
         "capacity_max": cap,
         "capacity_used": len(payload),
+        "crypto_applied": encrypted,
+        "compressed": compressed,
+        "mode_used": mode,
         "animation_trace": trace,
     }
 
@@ -740,102 +1029,94 @@ def decode(
     key: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Full decode pipeline. Returns dict with extracted message."""
+    if mode not in {"lsb", "robust"}:
+        raise ValueError("Mode must be 'lsb' or 'robust'.")
     stego = _img_from_file(stego_bytes)
 
     ecc_stats = {"detected": 0, "corrected": 0, "residual": 0, "success": True}
     used_mode = mode
     auto_switched = False
+    meta: Dict[str, Any] = {"valid_header": False, "encrypted": False}
 
-    # First attempt with selected mode
-    if mode == "robust":
-        raw, ecc_stats = robust_decode(stego)
-    else:
-        raw = lsb_decode(stego)
+    def _try_extract(target_mode: str) -> Tuple[bytes, Dict[str, Any], Dict[str, Any]]:
+        if target_mode == "robust":
+            return _robust_decode_with_meta(stego)
+        data_lsb, meta_lsb = _lsb_decode_with_meta(stego, seed_key=key)
+        return data_lsb, {"detected": 0, "corrected": 0, "residual": 0, "success": True}, meta_lsb
 
-    # Fallback for unkeyed: if no payload extracted, try other mode once
-    if len(raw) == 0 and not key:
-        if mode == "robust":
-            try:
-                raw_fallback = lsb_decode(stego)
-                if len(raw_fallback) > 0:
-                    raw = raw_fallback
-                    used_mode = "lsb"
-                    auto_switched = True
-            except Exception:
-                pass
-        else:  # mode == "lsb"
-            try:
-                raw_fallback, ecc_stats_fb = robust_decode(stego)
-                if len(raw_fallback) > 0:
-                    raw = raw_fallback
-                    ecc_stats = ecc_stats_fb
-                    used_mode = "robust"
-                    auto_switched = True
-            except Exception:
-                pass
+    raw = b""
+    primary_err: Optional[str] = None
+    try:
+        raw, ecc_stats, meta = _try_extract(mode)
+    except Exception as exc:
+        primary_err = str(exc)
 
-    # Keyed Decryption logic with fallback
-    if key:
-        message = ""
-        decrypt_err = None
+    if primary_err or not meta.get("valid_header") or len(raw) == 0:
+        alt_mode = "lsb" if mode == "robust" else "robust"
         try:
-            message = security.decrypt(raw, key)
+            alt_raw, alt_ecc, alt_meta = _try_extract(alt_mode)
+            if alt_meta.get("valid_header") and len(alt_raw) > 0:
+                raw = alt_raw
+                ecc_stats = alt_ecc
+                meta = alt_meta
+                used_mode = alt_mode
+                auto_switched = True
+                primary_err = None
+        except Exception:
+            pass
+
+    if key:
+        decrypt_err: Optional[str] = None
+        try:
+            if primary_err or not meta.get("valid_header"):
+                raise security.DecryptionError("Authentication failed: wrong password or tampered data.")
+            message = _decrypt_payload(raw, key, used_mode)
+            return {
+                "extracted_message": message,
+                "ecc_stats": ecc_stats,
+                "ecc_success": bool(ecc_stats.get("success", False)),
+                "encrypted": True,
+                "status": "success",
+                "mode_used": used_mode,
+                "auto_switched": auto_switched,
+            }
         except security.DecryptionError as exc:
             decrypt_err = str(exc)
 
-        # Keyed Fallback: If decryption failed or raw was empty, try the other mode with the key.
-        # AES-256-GCM authentication tag ensures no false positives.
-        if (decrypt_err or len(raw) == 0):
-            alt_mode = "lsb" if mode == "robust" else "robust"
-            try:
-                if alt_mode == "robust":
-                    alt_raw, alt_ecc = robust_decode(stego)
-                else:
-                    alt_raw = lsb_decode(stego)
-                    alt_ecc = ecc_stats
-
-                alt_msg = security.decrypt(alt_raw, key)
-                # Success!
-                return {
-                    "extracted_message": alt_msg,
-                    "ecc_stats": alt_ecc,
-                    "ecc_success": bool(alt_ecc.get("success", False)),
-                    "status": "success",
-                    "mode_used": alt_mode,
-                    "auto_switched": True,
-                }
-            except Exception:
-                pass  # Keep original error
-
-        if decrypt_err:
-            return {
-                "extracted_message": "",
-                "ecc_stats": ecc_stats,
-                "ecc_success": False,
-                "status": "fail",
-                "error": decrypt_err,
-            }
-        return {
-            "extracted_message": message,
-            "ecc_stats": ecc_stats,
-            "ecc_success": bool(ecc_stats.get("success", False)),
-            "status": "success",
-            "mode_used": used_mode,
-            "auto_switched": auto_switched,
-        }
-
-    # Unkeyed path
-    if len(raw) == 0:
         return {
             "extracted_message": "",
             "ecc_stats": ecc_stats,
             "ecc_success": False,
+            "encrypted": True,
             "status": "fail",
-            "error": (
-                "Pesan tidak ditemukan (payload 0 bytes). "
-                "Kemungkinan penyebab: (1) Salah memilih Mode (pastikan memilih LSB atau Robust sesuai saat Encode), "
-                "(2) Gambar ini di-encode sebelum perbaikan engine, silakan lakukan Encode ulang pada gambar cover lalu Download Stego-PNG yang baru."
-            ),
+            "mode_used": used_mode,
+            "error": decrypt_err or "Authentication failed: wrong password or tampered data.",
+        }
+
+    # Unkeyed path
+    if meta.get("valid_header") and meta.get("encrypted"):
+        return {
+            "extracted_message": "",
+            "ecc_stats": ecc_stats,
+            "ecc_success": False,
+            "encrypted": True,
+            "status": "fail",
+            "mode_used": used_mode,
+            "auto_switched": auto_switched,
+            "error": "Encrypted payload detected (AES-256-GCM). Please provide the Stego-Key to decrypt.",
+        }
+
+    if primary_err or not meta.get("valid_header") or len(raw) == 0:
+        if primary_err:
+            logger.debug("Decode extraction failed for mode=%s: %s", mode, primary_err)
+        return {
+            "extracted_message": "",
+            "ecc_stats": ecc_stats,
+            "ecc_success": False,
+            "encrypted": False,
+            "status": "fail",
+            "mode_used": used_mode,
+            "error": "Valid hidden payload not found in this image. Ensure you uploaded the lossless Stego-PNG.",
         }
 
     try:
@@ -847,16 +1128,51 @@ def decode(
         "extracted_message": message,
         "ecc_stats": ecc_stats,
         "ecc_success": bool(ecc_stats.get("success", False)),
+        "encrypted": False,
         "status": "success",
         "mode_used": used_mode,
         "auto_switched": auto_switched,
     }
 
 
-def get_bitplanes(image_bytes: bytes) -> List[str]:
+def get_bitplanes(image_bytes: bytes, channel: str = "luma") -> List[str]:
     """Return 8 base64 PNG bitplane images."""
     img = _img_from_file(image_bytes)
-    return bitplanes_to_b64(img)
+    return bitplanes_to_b64(img, channel=channel)
+
+
+def _measure_channel_ber(
+    stego: np.ndarray,
+    attacked: np.ndarray,
+    mode: str,
+    seed_key: Optional[str],
+) -> Tuple[float, int, int]:
+    """Measure raw pre-ECC bit error rate between pre-attack and post-attack stego."""
+    if mode == "robust":
+        _, _, meta = _robust_decode_with_meta(stego)
+        n_bits = int(meta.get("total_bits", HEADER_TOTAL_BITS))
+        ref_bits = _robust_extract_all_bits(stego, max_bits=n_bits)
+        att_bits = _robust_extract_all_bits(attacked, max_bits=n_bits)
+        errors = sum(a != b for a, b in zip(ref_bits, att_bits))
+        total = len(ref_bits)
+        return (errors / total if total else 0.0), errors, total
+
+    _, meta_lsb = _lsb_decode_with_meta(stego, seed_key=seed_key)
+    if not meta_lsb.get("valid_header"):
+        return 0.0, 0, 0
+    flat_ref = stego.reshape(-1)
+    flat_att = attacked.reshape(-1)
+    hdr_pos = _lsb_header_positions(flat_ref.size)
+    use_seed = seed_key if meta_lsb.get("keyed_scatter") else None
+    pay_pos = _lsb_payload_positions(
+        flat_ref.size, hdr_pos, int(meta_lsb["length"]) * 8, seed_key=use_seed
+    )
+    pos = np.concatenate([hdr_pos, pay_pos])
+    ref_bits = flat_ref[pos] & 1
+    att_bits = flat_att[pos] & 1
+    errors = int(np.count_nonzero(ref_bits != att_bits))
+    total = int(pos.size)
+    return (errors / total if total else 0.0), errors, total
 
 
 def run_attack(
@@ -867,45 +1183,130 @@ def run_attack(
     key: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Apply attack, then attempt extraction. Return results."""
+    if mode not in {"lsb", "robust"}:
+        raise ValueError("Mode must be 'lsb' or 'robust'.")
     stego = _img_from_file(stego_bytes)
     attacked = apply_attack(stego, attack_type, intensity)
 
     metrics = compute_metrics(stego, attacked)
+    try:
+        channel_ber, ch_err, ch_tot = _measure_channel_ber(stego, attacked, mode, key)
+    except Exception:
+        channel_ber, ch_err, ch_tot = 0.0, 0, 0
+
+    orig_raw: Optional[bytes] = None
+    try:
+        if mode == "robust":
+            orig_raw, _, orig_meta = _robust_decode_with_meta(stego)
+            if not orig_meta.get("valid_header"):
+                orig_raw = None
+        else:
+            orig_raw, orig_meta = _lsb_decode_with_meta(stego, seed_key=key)
+            if not orig_meta.get("valid_header"):
+                orig_raw = None
+    except Exception:
+        orig_raw = None
 
     ecc_stats = {"detected": 0, "corrected": 0, "residual": 0, "success": True}
     decode_status = "success"
+    error_reason = ""
+    raw = b""
     try:
         if mode == "robust":
-            raw, ecc_stats = robust_decode(attacked)
+            raw, ecc_stats, meta = _robust_decode_with_meta(attacked)
+            if not ecc_stats.get("success", False):
+                raise ValueError("Reed-Solomon ECC recovery failed (residual byte errors remain).")
         else:
-            raw = lsb_decode(attacked)
+            raw, meta = _lsb_decode_with_meta(attacked, seed_key=key)
+
+        if not meta.get("valid_header") or len(raw) == 0:
+            raise ValueError("Payload header destroyed by attack.")
+        if orig_raw is not None and raw != orig_raw:
+            raise ValueError("Extracted payload corrupted by attack.")
 
         if key:
-            message = security.decrypt(raw, key)
+            message = _decrypt_payload(raw, key, mode)
+        elif meta.get("encrypted"):
+            raise security.DecryptionError("Encrypted payload requires Stego-Key to verify recovery.")
         else:
             message = raw.decode("utf-8", errors="replace")
     except security.DecryptionError as exc:
         message = ""
         decode_status = "fail"
         ecc_stats["success"] = False
-    except Exception:
+        error_reason = str(exc)
+    except ValueError as exc:
         message = ""
         decode_status = "fail"
         ecc_stats["success"] = False
+        msg_str = str(exc)
+        if msg_str in {
+            "Reed-Solomon ECC recovery failed (residual byte errors remain).",
+            "Payload header destroyed by attack.",
+            "Extracted payload corrupted by attack.",
+        }:
+            error_reason = msg_str
+        else:
+            logger.debug("Attack decode validation failed for mode=%s: %s", mode, msg_str)
+            error_reason = "Payload header destroyed by attack."
+    except Exception:
+        logger.exception("Unexpected attack decode failure for mode=%s", mode)
+        message = ""
+        decode_status = "fail"
+        ecc_stats["success"] = False
+        error_reason = "Payload recovery failed after attack."
 
-    # -- [FIX-3] BER calculated against stego-image raw extraction --------
-    # When decode succeeds the message was fully recovered; BER = 0.
-    # When decode fails (ECC cannot repair / AES tag mismatch) BER = 1.
-    # This avoids the old bug where comparing encrypted ciphertext bytes
-    # against plaintext bytes produced phantom BER > 0.
-    ber = 0.0 if decode_status == "success" else 1.0
+    if decode_status == "success":
+        ber = 0.0
+    elif orig_raw is not None and len(raw) > 0 and not key:
+        ber = max(0.0001, compute_ber(_bytes_to_bits(orig_raw), _bytes_to_bits(raw)))
+    else:
+        ber = 1.0
 
     return {
         "attacked_image_base64": _img_to_png_b64(attacked),
         "attack_metrics": metrics,
         "recovered_message": message,
         "decode_status": decode_status,
+        "error": error_reason,
+        "mode_used": mode,
         "ecc_stats": ecc_stats,
         "ecc_success": bool(ecc_stats.get("success", False)),
         "ber": round(ber, 4),
+        "channel_ber": round(channel_ber, 4),
+        "channel_bit_errors": ch_err,
+        "channel_total_bits": ch_tot,
+    }
+
+
+def run_attack_benchmark(
+    cover_bytes: bytes,
+    message: str,
+    attack_type: str,
+    intensity: float,
+    key: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Head-to-head dual-domain attack comparison: encode & attack LSB vs Robust."""
+    enc_lsb = encode(cover_bytes, message, mode="lsb", key=key)
+    enc_rob = encode(cover_bytes, message, mode="robust", key=key)
+
+    stego_lsb_bytes = base64.b64decode(enc_lsb["stego_image_base64"])
+    stego_rob_bytes = base64.b64decode(enc_rob["stego_image_base64"])
+
+    seed_state = np.random.get_state()
+    att_lsb = run_attack(stego_lsb_bytes, attack_type, intensity, mode="lsb", key=key)
+    np.random.set_state(seed_state)
+    att_rob = run_attack(stego_rob_bytes, attack_type, intensity, mode="robust", key=key)
+
+    return {
+        "attack_type": attack_type,
+        "intensity": intensity,
+        "lsb": {
+            "encode_metrics": enc_lsb["metrics"],
+            **att_lsb,
+        },
+        "robust": {
+            "encode_metrics": enc_rob["metrics"],
+            **att_rob,
+        },
     }

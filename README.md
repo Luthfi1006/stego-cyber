@@ -1,4 +1,4 @@
-﻿# 🛡️ Stego-Cyber: Interactive Image Steganography & Robustness Lab
+# 🛡️ Stego-Cyber: Interactive Image Steganography & Robustness Lab
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![Flask](https://img.shields.io/badge/Backend-Flask-black?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
@@ -140,15 +140,19 @@ stego-cyber/
 ├── README.md                           # Dokumentasi komprehensif proyek
 ├── project_brief_steganografi_web_app.md# Dokumen spesifikasi teknis (v2.2)
 ├── requirements.txt                    # Daftar dependensi pustaka Python
-├── app.py                              # Server Flask & routing API
-├── security.py                         # Modul kriptografi AES-256-GCM + PBKDF2
-├── stego_engine.py                     # Inti steganografi (LSB, DCT-QIM, RS-ECC)
-├── test_phase1.py                      # 16 unit tests (crypto, LSB, DCT, attacks)
+├── app.py                              # Server Flask, strict CSP headers & routing API
+├── security.py                         # Kriptografi AES-256-GCM v2 (AAD, 600k PBKDF2, zlib)
+├── stego_engine.py                     # PRNG-LSB, DCT-QIM + RS-ECC, heatmap & benchmark engine
+├── test_phase1.py                      # 16 unit tests inti (crypto, LSB, DCT, attacks)
+├── test_qa_suite.py                    # 20 QA & boundary tests (API, MIME, 14 attacks)
+├── test_security_and_ux.py             # 15 security, CSP, crypto v2 & Node DOM/XSS tests
 ├── templates/
-│   └── index.html                      # Tampilan utama web UI (Single-Page App)
+│   └── index.html                      # Web UI modern 100% CSP-clean & offline-ready
 └── static/
     └── js/
-        └── app.js                      # Controller frontend & visualizer engine
+        ├── vendor/                     # Tailwind & Lucide lokal (zero CDN)
+        ├── tailwind-config.js          # Konfigurasi tema eksternal (CSP script-src 'self')
+        └── app.js                      # Controller frontend, pipeline lintas-tab & visualizer
 ```
 
 ---
@@ -194,16 +198,13 @@ Setelah server aktif, buka peramban dan akses:
 http://127.0.0.1:5000
 ```
 
-### 6. Jalankan Unit Test (Opsional)
+### 6. Jalankan Seluruh Suite Pengujian
 ```bash
 python test_phase1.py
+python test_qa_suite.py
+python test_security_and_ux.py
 ```
-Jika semua berjalan dengan benar, output yang diharapkan:
-```
-Ran 16 tests in 0.6s
-
-OK
-```
+Jika seluruh pengujian lolos, ketiga suite (51 test cases mencakup backend, kriptografi, keamanan web/CSP, dan JS DOM/XSS) akan melaporkan status `OK`.
 
 ---
 
@@ -261,11 +262,12 @@ Aplikasi menyediakan RESTful API berbasis JSON dan Multipart Form:
 | Endpoint | Method | Parameter Input | Output Utama |
 |---|---|---|---|
 | `/` | `GET` | — | Halaman Web UI (`index.html`) |
-| `/api/capacity` | `POST` | `image` (File) | Resolusi citra, kapasitas byte & karakter untuk LSB dan Robust |
-| `/api/encode` | `POST` | `image` (File), `message` (Str), `key` (Str, opsional), `mode` (`lsb`/`robust`) | `stego_image_base64`, metrik (`mse`, `psnr`, `ssim`), data `animation_trace` |
-| `/api/decode` | `POST` | `image` (File), `key` (Str, opsional), `mode` (`lsb`/`robust`) | `extracted_message`, status verifikasi, log status ECC |
-| `/api/bitplanes` | `POST` | `image` (File) | Array 8 gambar base64 (*bitplane* 0 sampai 7) |
-| `/api/attack` | `POST` | `image` (File), `attack_type`, `intensity`, `mode`, `key` | `attacked_image_base64`, metrik kerusakan, dan `recovered_message` |
+| `/api/capacity` | `POST` | `image` (File), `mode` (`lsb`/`robust`) | Resolusi citra, `capacity_bytes`, dan `crypto_overhead_bytes` (49 B) |
+| `/api/encode` | `POST` | `image` (File), `message` (Str), `key` (Str, opsional), `mode` (`lsb`/`robust`) | `stego_image_base64`, `heatmap_image_base64`, metrik, dan `animation_trace` |
+| `/api/decode` | `POST` | `image` (File), `key` (Str, opsional), `mode` (`lsb`/`robust`) | `extracted_message`, `mode_used`, `auto_switched`, status ECC & auth |
+| `/api/bitplanes` | `POST` | `image` (File), `channel` (`luma`/`r`/`g`/`b`) | Array 8 gambar base64 (*bitplane* 0 sampai 7) pada kanal terpilih |
+| `/api/attack` | `POST` | `image` (File), `attack_type`, `intensity`, `mode`, `key` | `attacked_image_base64`, metrik, `channel_ber` (Pre-ECC), `ber` (Post-ECC) |
+| `/api/attack/benchmark` | `POST` | `image` (File cover), `message`, `attack_type`, `intensity`, `key` | Komparasi head-to-head tersinkron antara **PRNG-LSB** vs **Robust DCT+QIM+RS** |
 
 ---
 
@@ -318,9 +320,10 @@ Robustness Lab memfasilitasi pengujian empiris ketahanan metode steganografi ter
 
 ## 🔒 Prinsip Keamanan
 
-1. **Principle of Least Privilege & Local-Only:** Aplikasi berjalan pada antarmuka *loopback* (`127.0.0.1`), tidak membuka port keluar secara publik, meminimalisir *attack surface*.
-2. **Kriptografi Standar Terbuka:** Tidak mengandalkan metode pengacakan buatan sendiri; menggunakan standar industri NIST (AES) dan KDF standar PKCS#5.
-3. **Lossless File Export:** Citra stego selalu diekspor dalam format PNG (*Portable Network Graphics*) untuk mencegah artefak kompresi merusak bit informasi.
+1. **Principle of Least Privilege & Local-Only:** Aplikasi berjalan pada antarmuka *loopback* (`127.0.0.1`) dengan mode debug nonaktif secara default dan aset 100% lokal (zero CDN).
+2. **Kriptografi Authenticated v2 (AES-256-GCM + 600k PBKDF2 + AAD):** Kunci diturunkan dengan PBKDF2-HMAC-SHA256 600.000 iterasi (standar OWASP), terikat ke domain mode via AAD (`stegolab:{mode}:v2`), kompresi Deflate adaptif dengan guard anti-*zip-bomb* (16 MB), dan kompatibel mundur dengan payload v1.
+3. **Strict Web Hardening & Zero XSS:** Header `Content-Security-Policy` (`script-src 'self'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` pada `/api/*`, serta sanitasi penuh DOM tanpa inline `<script>` maupun `on*=` handler.
+4. **Anti-DoS & Magic-Bytes Validation:** Validasi signature & batas 8 MP sebelum dekode piksel penuh, pembatasan ukuran request 32 MB, serta *clamping* seluruh parameter serangan citra.
 
 ---
 
