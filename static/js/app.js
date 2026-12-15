@@ -44,6 +44,9 @@ const state = {
   animTrace: null,
   animTimer: null,
   animPlaying: false,
+  suiteRunning: false,
+  suiteAbortController: null,
+  suiteResults: [],
   bitplanePlanes: [],
   bitplaneChannel: 'luma',
   objectUrls: {
@@ -334,33 +337,55 @@ function switchTab(tab) {
 }
 
 function switchLabMode(mode) {
-  state.labMode = mode === 'benchmark' ? 'benchmark' : 'single';
+  if (mode === 'benchmark' || mode === 'suite' || mode === 'single') {
+    state.labMode = mode;
+  } else {
+    state.labMode = 'single';
+  }
   const isBench = state.labMode === 'benchmark';
+  const isSuite = state.labMode === 'suite';
+  const isSingle = state.labMode === 'single';
 
   const singleCtrl = document.getElementById('attack-single-controls');
   const benchCtrl = document.getElementById('attack-benchmark-panel');
+  const singleTypeCtrl = document.getElementById('attack-single-type-controls');
+  const suiteCtrl = document.getElementById('attack-suite-controls');
   const singleRes = document.getElementById('attack-single-results');
+  const suiteRes = document.getElementById('attack-suite-results');
   const benchRes = document.getElementById('attack-benchmark-results');
   const btnAttack = document.getElementById('btn-run-attack');
+  const suiteBtns = document.getElementById('suite-action-buttons');
   const btnBench = document.getElementById('btn-run-benchmark');
   const tabSingle = document.getElementById('btn-lab-mode-single');
+  const tabSuite = document.getElementById('btn-lab-mode-suite');
   const tabBench = document.getElementById('btn-lab-mode-benchmark');
 
   if (singleCtrl) singleCtrl.classList.toggle('hidden', isBench);
   if (benchCtrl) benchCtrl.classList.toggle('hidden', !isBench);
-  if (singleRes) singleRes.classList.toggle('hidden', isBench);
+  if (singleTypeCtrl) singleTypeCtrl.classList.toggle('hidden', isSuite);
+  if (suiteCtrl) suiteCtrl.classList.toggle('hidden', !isSuite);
+  if (singleRes) singleRes.classList.toggle('hidden', !isSingle);
+  if (suiteRes) suiteRes.classList.toggle('hidden', !isSuite);
   if (benchRes) benchRes.classList.toggle('hidden', !isBench);
-  if (btnAttack) btnAttack.classList.toggle('hidden', isBench);
+  if (btnAttack) btnAttack.classList.toggle('hidden', !isSingle);
+  if (suiteBtns) suiteBtns.classList.toggle('hidden', !isSuite);
   if (btnBench) btnBench.classList.toggle('hidden', !isBench);
 
-  if (tabSingle && tabBench) {
-    if (isBench) {
-      tabBench.className = 'px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition-all';
-      tabSingle.className = 'px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-slate-200 transition-all';
-    } else {
-      tabSingle.className = 'px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 transition-all';
-      tabBench.className = 'px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-slate-200 transition-all';
-    }
+  const inactiveCls = 'px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-slate-200 transition-all';
+  if (tabSingle) {
+    tabSingle.className = isSingle
+      ? 'px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 transition-all'
+      : inactiveCls;
+  }
+  if (tabSuite) {
+    tabSuite.className = isSuite
+      ? 'px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition-all'
+      : inactiveCls;
+  }
+  if (tabBench) {
+    tabBench.className = isBench
+      ? 'px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition-all'
+      : inactiveCls;
   }
 
   clearInlineAlert('attack-alert-box');
@@ -2002,6 +2027,338 @@ function renderBenchmarkResult(data) {
 }
 
 // ---------------------------------------------------------------------------
+//  Auto Stress-Test Suite (Multi-Attack Survivability Scorecard)
+// ---------------------------------------------------------------------------
+const STRESS_SUITE_PRESETS = {
+  quick: [
+    { category: 'Kompresi', type: 'jpeg', intensity: 75, label: 'JPEG Quality (Q=75)' },
+    { category: 'Kompresi', type: 'jpeg', intensity: 50, label: 'JPEG Quality (Q=50)' },
+    { category: 'Pencahayaan', type: 'brightness', intensity: 10, label: 'Brightness (+10)' },
+    { category: 'Filtering', type: 'gaussian_blur', intensity: 0.6, label: 'Gaussian Blur (σ=0.6)' },
+    { category: 'Derau', type: 'gaussian_noise', intensity: 5, label: 'Gaussian Noise (σ=5)' },
+    { category: 'Geometris', type: 'rotate', intensity: 5, label: 'Rotasi Geometrik (5°)' },
+  ],
+  full: [
+    { category: 'Kompresi', type: 'jpeg', intensity: 75, label: 'JPEG Quality (Q=75)' },
+    { category: 'Kompresi', type: 'jpeg', intensity: 50, label: 'JPEG Quality (Q=50)' },
+    { category: 'Pencahayaan', type: 'brightness', intensity: 15, label: 'Brightness (+15)' },
+    { category: 'Pencahayaan', type: 'contrast', intensity: 1.2, label: 'Contrast (1.20x)' },
+    { category: 'Filtering', type: 'gaussian_blur', intensity: 0.6, label: 'Gaussian Blur (σ=0.6)' },
+    { category: 'Filtering', type: 'median_blur', intensity: 3, label: 'Median Blur (3×3 px)' },
+    { category: 'Filtering', type: 'sharpen', intensity: 1.0, label: 'Unsharp Sharpen (1.0)' },
+    { category: 'Derau', type: 'gaussian_noise', intensity: 5, label: 'Gaussian Noise (σ=5)' },
+    { category: 'Derau', type: 'noise', intensity: 0.02, label: 'Salt & Pepper (2%)' },
+    { category: 'Geometris', type: 'rotate', intensity: 5, label: 'Rotasi Geometrik (5°)' },
+    { category: 'Geometris', type: 'crop', intensity: 0.1, label: 'Cropping Tepi (10%)' },
+    { category: 'Geometris', type: 'resize', intensity: 0.8, label: 'Resize (80% lalu 100%)' },
+  ],
+};
+
+function getSuitePresetKey() {
+  const checked = document.querySelector('input[name="suite-preset"]:checked');
+  const val = checked ? checked.value : 'quick';
+  return STRESS_SUITE_PRESETS[val] ? val : 'quick';
+}
+
+function stopStressSuite() {
+  if (state.suiteAbortController && typeof state.suiteAbortController.abort === 'function') {
+    state.suiteAbortController.abort();
+  }
+  state.suiteRunning = false;
+}
+
+function renderStressSuiteRow(item) {
+  const tbody = document.getElementById('suite-results-body');
+  if (!tbody) return;
+
+  let badgeCls = 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+  let statusText = 'HANCUR';
+  if (item.ok) {
+    badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+    statusText = 'SELAMAT';
+  } else if (item.transportError) {
+    badgeCls = 'bg-slate-800 text-slate-300 border-slate-700';
+    statusText = 'ERROR';
+  }
+
+  const chBer = `${((item.channelBer || 0) * 100).toFixed(2)}%`;
+  const psnr = Number.isFinite(item.psnr) ? `${item.psnr} dB` : 'INF dB';
+  const ssim = item.ssim !== undefined && item.ssim !== null ? item.ssim : '—';
+
+  const rowHtml = `
+    <tr class="hover:bg-slate-900/40 transition-colors">
+      <td class="py-2.5 px-3">
+        <span class="text-[10px] text-slate-500 block">${escapeHtml(item.category)}</span>
+        <span class="text-slate-200 font-semibold">${escapeHtml(item.label)}</span>
+      </td>
+      <td class="py-2.5 px-3">
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}">${escapeHtml(statusText)}</span>
+      </td>
+      <td class="py-2.5 px-3 text-indigo-300">${escapeHtml(chBer)}</td>
+      <td class="py-2.5 px-3 text-slate-300">${escapeHtml(item.eccText)}</td>
+      <td class="py-2.5 px-3 text-cyan-300">${escapeHtml(psnr)} <span class="text-slate-500">/ ${escapeHtml(String(ssim))}</span></td>
+      <td class="py-2.5 px-3 max-w-[200px] truncate ${item.ok ? 'text-emerald-300' : 'text-rose-400'}" title="${escapeHtml(item.note)}">${escapeHtml(item.note)}</td>
+    </tr>
+  `;
+  tbody.innerHTML += rowHtml;
+}
+
+function renderStressSuiteSummary(results, mode, totalPlanned, aborted = false) {
+  const scorecard = document.getElementById('suite-scorecard');
+  const ratioEl = document.getElementById('suite-score-ratio');
+  const pctEl = document.getElementById('suite-score-pct');
+  const badgeEl = document.getElementById('suite-verdict-badge');
+  const avgPsnrEl = document.getElementById('suite-avg-psnr');
+  const avgBerEl = document.getElementById('suite-avg-ber');
+  const catSummaryEl = document.getElementById('suite-category-summary');
+  const explainBox = document.getElementById('suite-explanation-box');
+  const modePill = document.getElementById('suite-mode-pill');
+
+  const completed = results.length;
+  const passed = results.filter((r) => r.ok).length;
+  const pct = completed > 0 ? Math.round((passed / completed) * 100) : 0;
+
+  if (scorecard) scorecard.classList.remove('hidden');
+  if (ratioEl) ratioEl.textContent = `${passed} / ${completed}`;
+  if (pctEl) pctEl.textContent = `(${pct}%)`;
+  if (modePill) {
+    modePill.textContent = `${mode.toUpperCase()} • ${completed}/${totalPlanned} tes${aborted ? ' (Dihentikan)' : ''}`;
+  }
+
+  let verdictText = 'RAPUH (LOSSLESS ONLY)';
+  let verdictCls = 'px-3 py-1 rounded-full text-xs font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+  if (pct >= 75) {
+    verdictText = 'SANGAT TANGGUH';
+    verdictCls = 'px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+  } else if (pct >= 40) {
+    verdictText = 'KETAHANAN SEDANG';
+    verdictCls = 'px-3 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+  }
+  if (badgeEl) {
+    badgeEl.textContent = verdictText;
+    badgeEl.className = verdictCls;
+  }
+
+  const finitePsnrs = results.map((r) => r.psnr).filter((v) => Number.isFinite(v));
+  const avgPsnr = finitePsnrs.length
+    ? `${(finitePsnrs.reduce((a, b) => a + b, 0) / finitePsnrs.length).toFixed(1)} dB`
+    : '—';
+  const avgBer = completed
+    ? `${((results.reduce((a, r) => a + (r.channelBer || 0), 0) / completed) * 100).toFixed(2)}%`
+    : '0.00%';
+
+  if (avgPsnrEl) avgPsnrEl.textContent = avgPsnr;
+  if (avgBerEl) avgBerEl.textContent = avgBer;
+
+  const byCat = {};
+  results.forEach((r) => {
+    if (!byCat[r.category]) byCat[r.category] = { ok: 0, total: 0 };
+    byCat[r.category].total += 1;
+    if (r.ok) byCat[r.category].ok += 1;
+  });
+  const catChips = Object.entries(byCat).map(([cat, s]) => `${cat} ${s.ok}/${s.total}`);
+  if (catSummaryEl) catSummaryEl.textContent = catChips.join(' · ') || '—';
+
+  if (explainBox && completed > 0) {
+    const survivedCats = Object.entries(byCat).filter(([, s]) => s.ok === s.total).map(([c]) => c);
+    const partialCats = Object.entries(byCat).filter(([, s]) => s.ok > 0 && s.ok < s.total).map(([c]) => c);
+    const failedCats = Object.entries(byCat).filter(([, s]) => s.ok === 0).map(([c]) => c);
+    const totalCorrected = results.reduce((sum, r) => sum + (r.corrected || 0), 0);
+
+    let domainNarrative = '';
+    if (mode === 'robust') {
+      domainNarrative =
+        'Mode <strong class="text-emerald-300">Robust DCT+QIM+RS</strong> menanamkan bit pada koefisien frekuensi menengah blok DCT 8×8 dengan step kuantisasi Δ=50, mengulang header 7× (majority vote), dan menambah paritas <strong class="text-violet-300">Reed-Solomon (NSYM=50)</strong>.';
+    } else {
+      domainNarrative =
+        'Mode <strong class="text-cyan-300">PRNG-LSB Spasial</strong> menyisipkan bit langsung pada bit paling rendah (LSB 2^0) piksel RGB. Metode ini berkapasitas sangat besar, tetapi tidak memiliki koreksi galat (ECC) sehingga perubahan piksel sekecil ±1 langsung membalikkan bit pesan.';
+    }
+
+    const survivalLine = survivedCats.length
+      ? `<li><strong class="text-emerald-300">Kategori Lolos Penuh:</strong> ${escapeHtml(survivedCats.join(', '))}${totalCorrected > 0 ? ` (${totalCorrected} simbol galat berhasil dipulihkan otomatis oleh Reed-Solomon)` : ''}.</li>`
+      : '';
+    const partialLine = partialCats.length
+      ? `<li><strong class="text-amber-300">Kategori Lolos Sebagian:</strong> ${escapeHtml(partialCats.join(', '))} — pesan bertahan pada distorsi ringan, namun rusak saat intensitas melampaui toleransi.</li>`
+      : '';
+    const failedLine = failedCats.length
+      ? `<li><strong class="text-rose-300">Kategori Gagal:</strong> ${escapeHtml(failedCats.join(', '))}. ${
+        mode === 'robust' && failedCats.includes('Geometris')
+          ? 'Serangan geometris (Rotasi/Crop/Resize) menggeser koordinat piksel sehingga grid blok DCT 8×8 mengalami desinkronisasi.'
+          : mode === 'lsb'
+            ? 'Distorsi piksel menghancurkan bit LSB sehingga header CRC-8 atau autentikasi AES-256-GCM gagal. Gunakan Mode Robust jika gambar akan melewati kompresi/filter.'
+            : 'Intensitas serangan melampaui kapasitas koreksi Reed-Solomon.'
+      }</li>`
+      : '';
+
+    explainBox.classList.remove('hidden');
+    explainBox.innerHTML = `
+      <p class="font-bold text-cyan-300 flex items-center space-x-1.5">
+        <span>Analisis Otomatis Ketahanan Pesan (${escapeHtml(verdictText)})</span>
+      </p>
+      <p>${domainNarrative}</p>
+      <ul class="list-disc pl-5 space-y-1 text-[11px] text-slate-300">
+        ${survivalLine}
+        ${partialLine}
+        ${failedLine}
+      </ul>
+    `;
+  }
+}
+
+async function submitStressSuite() {
+  if (state.suiteRunning) return;
+  if (!state.attackFile) {
+    const msg = 'Unggah Target Stego-Image terlebih dahulu sebelum menjalankan Auto Stress-Test.';
+    setInlineAlert('attack-alert-box', 'warning', 'Target Stego-Image Kosong', msg);
+    showToast(msg, 'warning', 'Target Kosong');
+    return;
+  }
+
+  const modeEl = document.querySelector('input[name="attack-mode"]:checked');
+  const mode = modeEl && (modeEl.value === 'lsb' || modeEl.value === 'robust') ? modeEl.value : 'lsb';
+  const key = document.getElementById('attack-key')?.value || '';
+  const presetKey = getSuitePresetKey();
+  const tests = STRESS_SUITE_PRESETS[presetKey] || STRESS_SUITE_PRESETS.quick;
+
+  clearInlineAlert('attack-alert-box');
+  state.suiteRunning = true;
+  state.suiteResults = [];
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  state.suiteAbortController = controller;
+
+  const placeholder = document.getElementById('suite-empty-placeholder');
+  const progressWrap = document.getElementById('suite-progress-wrap');
+  const progressLabel = document.getElementById('suite-progress-label');
+  const progressPct = document.getElementById('suite-progress-pct');
+  const progressBar = document.getElementById('suite-progress-bar');
+  const scorecard = document.getElementById('suite-scorecard');
+  const tableWrap = document.getElementById('suite-table-wrap');
+  const tbody = document.getElementById('suite-results-body');
+  const explainBox = document.getElementById('suite-explanation-box');
+  const runBtn = document.getElementById('btn-run-suite');
+  const stopBtn = document.getElementById('btn-stop-suite');
+
+  if (placeholder) placeholder.classList.add('hidden');
+  if (progressWrap) progressWrap.classList.remove('hidden');
+  if (scorecard) scorecard.classList.add('hidden');
+  if (tableWrap) tableWrap.classList.remove('hidden');
+  if (tbody) tbody.innerHTML = '';
+  if (explainBox) {
+    explainBox.classList.add('hidden');
+    explainBox.innerHTML = '';
+  }
+  if (runBtn) runBtn.disabled = true;
+  if (stopBtn) stopBtn.classList.remove('hidden');
+
+  let aborted = false;
+  for (let i = 0; i < tests.length; i++) {
+    if (!state.suiteRunning) {
+      aborted = true;
+      break;
+    }
+    const t = tests[i];
+    const pctNow = Math.round((i / tests.length) * 100);
+    if (progressLabel) progressLabel.textContent = `Menguji ${i + 1} / ${tests.length}: ${t.label}...`;
+    if (progressPct) progressPct.textContent = `${pctNow}%`;
+    if (progressBar) progressBar.style.width = `${pctNow}%`;
+
+    const form = new FormData();
+    form.append('image', state.attackFile);
+    form.append('attack_type', t.type);
+    form.append('intensity', t.intensity);
+    form.append('mode', mode);
+    form.append('key', key);
+
+    let item;
+    try {
+      const fetchOpts = controller ? { method: 'POST', body: form, signal: controller.signal } : { method: 'POST', body: form };
+      const res = await fetch('/api/attack', fetchOpts);
+      const data = await res.json();
+      if (!res.ok) {
+        item = {
+          category: t.category,
+          label: t.label,
+          ok: false,
+          transportError: true,
+          channelBer: 0,
+          psnr: NaN,
+          ssim: '—',
+          corrected: 0,
+          eccText: 'Error',
+          note: data.error || `HTTP ${res.status}`,
+        };
+      } else {
+        const ok = data.decode_status === 'success' && Boolean(data.recovered_message);
+        const stats = data.ecc_stats || {};
+        const corrected = Number(stats.corrected || 0);
+        const eccText = mode === 'robust'
+          ? (data.ecc_success ? `${corrected} simbol diperbaiki` : 'Paritas terlampaui')
+          : 'Tanpa ECC';
+        const metrics = data.attack_metrics || {};
+        item = {
+          category: t.category,
+          label: t.label,
+          ok,
+          transportError: false,
+          channelBer: Number(data.channel_ber || 0),
+          psnr: Number(metrics.psnr),
+          ssim: metrics.ssim,
+          corrected,
+          eccText,
+          note: ok ? `Pulih: "${data.recovered_message}"` : (data.error || 'Payload rusak oleh serangan'),
+        };
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        aborted = true;
+        break;
+      }
+      item = {
+        category: t.category,
+        label: t.label,
+        ok: false,
+        transportError: true,
+        channelBer: 0,
+        psnr: NaN,
+        ssim: '—',
+        corrected: 0,
+        eccText: 'Jaringan Error',
+        note: err?.message || 'Gagal menghubungi server',
+      };
+    }
+
+    state.suiteResults.push(item);
+    renderStressSuiteRow(item);
+    renderStressSuiteSummary(state.suiteResults, mode, tests.length, false);
+  }
+
+  state.suiteRunning = false;
+  state.suiteAbortController = null;
+  if (runBtn) runBtn.disabled = false;
+  if (stopBtn) stopBtn.classList.add('hidden');
+
+  const finalDone = state.suiteResults.length;
+  const finalPct = tests.length ? Math.round((finalDone / tests.length) * 100) : 100;
+  if (progressLabel) {
+    progressLabel.textContent = aborted
+      ? `Dihentikan oleh pengguna (${finalDone} / ${tests.length} tes selesai)`
+      : `Selesai! ${finalDone} / ${tests.length} skenario serangan diuji.`;
+  }
+  if (progressPct) progressPct.textContent = `${finalPct}%`;
+  if (progressBar) progressBar.style.width = `${finalPct}%`;
+
+  renderStressSuiteSummary(state.suiteResults, mode, tests.length, aborted);
+  if (!aborted && finalDone > 0) {
+    const passed = state.suiteResults.filter((r) => r.ok).length;
+    showToast(
+      `Auto Stress-Test selesai: ${passed}/${finalDone} serangan berhasil dilewati pesan.`,
+      passed > 0 ? 'success' : 'warning',
+      'Rapor Ketahanan Siap'
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 //  DOM Event Wiring & Bootstrap
 // ---------------------------------------------------------------------------
 function bindEvents() {
@@ -2104,8 +2461,10 @@ function bindEvents() {
   });
 
   const labSingleBtn = document.getElementById('btn-lab-mode-single');
+  const labSuiteBtn = document.getElementById('btn-lab-mode-suite');
   const labBenchBtn = document.getElementById('btn-lab-mode-benchmark');
   if (labSingleBtn) labSingleBtn.addEventListener('click', () => switchLabMode('single'));
+  if (labSuiteBtn) labSuiteBtn.addEventListener('click', () => switchLabMode('suite'));
   if (labBenchBtn) labBenchBtn.addEventListener('click', () => switchLabMode('benchmark'));
 
   const benchMsg = document.getElementById('bench-message');
@@ -2120,6 +2479,10 @@ function bindEvents() {
 
   const runAttackBtn = document.getElementById('btn-run-attack');
   if (runAttackBtn) runAttackBtn.addEventListener('click', submitAttack);
+  const runSuiteBtn = document.getElementById('btn-run-suite');
+  if (runSuiteBtn) runSuiteBtn.addEventListener('click', submitStressSuite);
+  const stopSuiteBtn = document.getElementById('btn-stop-suite');
+  if (stopSuiteBtn) stopSuiteBtn.addEventListener('click', stopStressSuite);
   const runBenchBtn = document.getElementById('btn-run-benchmark');
   if (runBenchBtn) runBenchBtn.addEventListener('click', submitBenchmark);
 }
@@ -2150,6 +2513,8 @@ if (typeof module !== 'undefined' && module.exports) {
     renderAttackResult,
     renderBenchmarkResult,
     submitAttack,
+    submitStressSuite,
+    stopStressSuite,
     submitBitplanesFile,
     switchTab,
     switchLabMode,

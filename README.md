@@ -75,6 +75,7 @@ Proyek **Stego-Cyber** dibangun sebagai laboratorium eksperimen interaktif yang 
   * **Radiometrik** (Penyesuaian Brightness dan Contrast).
   * **Geometrik** (Cropping dan Rotasi).
 * **Head-to-Head Comparison:** Menampilkan secara otomatis apakah Mode LSB dan Mode Robust berhasil diekstrak setelah diserang, lengkap dengan log pemulihan byte dari Reed-Solomon.
+* **Auto Stress-Test (Uji Otomatis):** Menjalankan rangkaian serangan secara berurutan (paket **Cepat 6 tes** atau **Lengkap 12 tes** lintas Kompresi, Pencahayaan, Filtering, Derau, dan Geometris), lengkap dengan *progress bar*, tombol **Hentikan**, **Survivability Scorecard** (persentase & predikat ketahanan), tabel matriks BER/ECC/PSNR, dan panel penjelasan teknis otomatis.
 
 ### 6. Metrik Kualitas Citra Otomatis
 * Menghitung nilai **MSE** (*Mean Squared Error*), **PSNR** (*Peak Signal-to-Noise Ratio* dalam satuan dB), dan **SSIM** (*Structural Similarity Index Measure*) secara otomatis antara cover-image dan stego-image.
@@ -240,15 +241,10 @@ Setelah server berjalan di `http://127.0.0.1:5000`, antarmuka web akan menampilk
 4. Bitplane 7 (MSB) terlihat seperti kontur gambar asli — menunjukkan informasi visual utama.
 
 ### Tab 4: Robustness Lab (Simulasi Serangan)
-1. **Upload gambar stego-PNG** yang sudah berisi pesan tersembunyi.
-2. **Pilih jenis serangan** dari dropdown: Brightness, Gaussian Noise, Salt & Pepper, Gaussian Blur, Median Blur, Sharpen, JPEG Compression, Rotate, Crop, Contrast, Histogram Equalization, Resize.
-3. **Atur intensitas serangan** menggunakan slider.
-4. **Pilih mode dan masukkan password** (opsional) agar sistem dapat mencoba mengekstrak pesan setelah diserang.
-5. Klik **Run Attack Simulation**.
-6. Hasil yang ditampilkan:
-   - **Gambar yang sudah diserang** (visual perbandingan).
-   - **Metrik kerusakan** (MSE, PSNR, SSIM antara gambar stego sebelum dan sesudah serangan).
-   - **Status pemulihan pesan** — apakah pesan masih bisa diekstrak atau sudah rusak.
+Tab ini menyediakan **3 mode pengujian**:
+1. **Uji 1 Gambar Stego (Single Target):** Pilih 1 jenis serangan dari 14 opsi, atur slider intensitas, lalu amati gambar pasca-serangan, metrik kerusakan (`MSE`, `PSNR`, `SSIM`, `Pre-ECC BER`, `Post-ECC BER`), dan status pemulihan pesan.
+2. **Auto Stress-Test (Uji Otomatis):** Pilih paket **Cepat (6 Serangan Inti)** atau **Lengkap (12 Serangan Lintas Kategori)**. Sistem menguji Stego-Image satu per satu secara real-time, menampilkan **Rapor Ketahanan Pesan** (*scorecard* skor `X/N`, predikat ketahanan, rata-rata PSNR & BER), tabel matriks setiap serangan, dan penjelasan otomatis mengapa kategori tertentu lolos atau gagal.
+3. **Arena Adu Langsung (LSB vs Robust):** Unggah 1 *Cover Image* dan pesan uji untuk menyisipkan ke kedua mode sekaligus dengan *seed* serangan identik dan membandingkan hasilnya secara berdampingan.
    - **Statistik ECC** (jika mode Robust) — jumlah byte yang terdeteksi dan dipulihkan oleh Reed-Solomon.
 
 ---

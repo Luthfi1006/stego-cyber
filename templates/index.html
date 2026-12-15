@@ -639,9 +639,12 @@
           <i data-lucide="swords" class="w-4 h-4 text-rose-400"></i>
           <span class="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider">Mode Lab Uji Ketahanan:</span>
         </div>
-        <div class="flex items-center space-x-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <div class="flex flex-wrap items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
           <button type="button" id="btn-lab-mode-single" class="px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 transition-all">
             Uji 1 Gambar Stego (Single Target)
+          </button>
+          <button type="button" id="btn-lab-mode-suite" class="px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-slate-200 transition-all">
+            Auto Stress-Test (Uji Otomatis)
           </button>
           <button type="button" id="btn-lab-mode-benchmark" class="px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-slate-200 transition-all">
             Arena Adu Langsung (LSB vs Robust)
@@ -754,35 +757,64 @@
               </div>
             </div>
 
-            <!-- Shared Attack Selection Dropdown & Intensity -->
-            <div class="space-y-1.5 pt-1 border-t border-slate-800/80">
-              <label for="attack-type" class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
-                <i data-lucide="zap" class="w-3.5 h-3.5 text-rose-400"></i>
-                <span>Jenis Distorsi / Serangan</span>
-              </label>
-              <select id="attack-type" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 font-mono focus:outline-none">
-                <option value="jpeg">Kompresi JPEG Lossy (Q-factor)</option>
-                <option value="gaussian_noise">Gaussian Noise (Derau Acak)</option>
-                <option value="noise">Salt &amp; Pepper (Bintik Hitam-Putih)</option>
-                <option value="speckle">Multiplicative Speckle Noise</option>
-                <option value="gaussian_blur">Gaussian Blur (Low-Pass Filter)</option>
-                <option value="median_blur">Median Filter (Non-linear)</option>
-                <option value="sharpen">Unsharp Masking (Penajaman)</option>
-                <option value="brightness">Geser Kecerahan (Brightness)</option>
-                <option value="contrast">Skala Kontras (Contrast)</option>
-                <option value="histogram_eq">CLAHE Histogram Equalization</option>
-                <option value="resize">Resize (Perkecil lalu Perbesar)</option>
-                <option value="rotate">Rotasi Geometrik Ringan</option>
-                <option value="crop">Potong Tepi (Cropping)</option>
-              </select>
+            <!-- Shared Attack Selection Dropdown & Intensity (Single & Benchmark) -->
+            <div id="attack-single-type-controls" class="space-y-4">
+              <div class="space-y-1.5 pt-1 border-t border-slate-800/80">
+                <label for="attack-type" class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
+                  <i data-lucide="zap" class="w-3.5 h-3.5 text-rose-400"></i>
+                  <span>Jenis Distorsi / Serangan</span>
+                </label>
+                <select id="attack-type" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 font-mono focus:outline-none">
+                  <option value="jpeg">Kompresi JPEG Lossy (Q-factor)</option>
+                  <option value="gaussian_noise">Gaussian Noise (Derau Acak)</option>
+                  <option value="noise">Salt &amp; Pepper (Bintik Hitam-Putih)</option>
+                  <option value="speckle">Multiplicative Speckle Noise</option>
+                  <option value="gaussian_blur">Gaussian Blur (Low-Pass Filter)</option>
+                  <option value="median_blur">Median Filter (Non-linear)</option>
+                  <option value="sharpen">Unsharp Masking (Penajaman)</option>
+                  <option value="brightness">Geser Kecerahan (Brightness)</option>
+                  <option value="contrast">Skala Kontras (Contrast)</option>
+                  <option value="histogram_eq">CLAHE Histogram Equalization</option>
+                  <option value="resize">Resize (Perkecil lalu Perbesar)</option>
+                  <option value="rotate">Rotasi Geometrik Ringan</option>
+                  <option value="crop">Potong Tepi (Cropping)</option>
+                </select>
+              </div>
+
+              <div class="space-y-2 bg-slate-950/80 p-3.5 rounded-xl border border-slate-800">
+                <div class="flex justify-between items-center text-xs font-mono">
+                  <span class="text-slate-400" id="attack-intensity-label">JPEG Quality:</span>
+                  <span id="attack-intensity-val" class="text-cyan-400 font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-700">75</span>
+                </div>
+                <input type="range" id="attack-intensity" min="10" max="95" value="75" step="1" class="w-full accent-cyan-400 cursor-pointer">
+              </div>
             </div>
 
-            <div class="space-y-2 bg-slate-950/80 p-3.5 rounded-xl border border-slate-800">
-              <div class="flex justify-between items-center text-xs font-mono">
-                <span class="text-slate-400" id="attack-intensity-label">JPEG Quality:</span>
-                <span id="attack-intensity-val" class="text-cyan-400 font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-700">75</span>
+            <!-- Auto Stress-Test Preset Controls -->
+            <div id="attack-suite-controls" class="hidden space-y-3 pt-1 border-t border-slate-800/80">
+              <label class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
+                <i data-lucide="list-checks" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span>Paket Pengujian Otomatis (Stress-Test)</span>
+              </label>
+              <div class="grid grid-cols-1 gap-2">
+                <label class="flex items-start space-x-2.5 p-3 rounded-xl border border-slate-700 bg-slate-950/50 cursor-pointer has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-950/25">
+                  <input type="radio" name="suite-preset" value="quick" checked class="mt-0.5 text-emerald-500">
+                  <div class="text-xs font-mono space-y-0.5">
+                    <span class="font-bold text-slate-100 block">Paket Cepat (6 Serangan Inti)</span>
+                    <span class="text-[10px] text-slate-400 block">JPEG Q=75, JPEG Q=50, Brightness +10, Blur &sigma;=0.6, Noise &sigma;=5, Rotate 5&deg;.</span>
+                  </div>
+                </label>
+                <label class="flex items-start space-x-2.5 p-3 rounded-xl border border-slate-700 bg-slate-950/50 cursor-pointer has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/25">
+                  <input type="radio" name="suite-preset" value="full" class="mt-0.5 text-cyan-500">
+                  <div class="text-xs font-mono space-y-0.5">
+                    <span class="font-bold text-slate-100 block">Paket Lengkap (12 Serangan Lintas Kategori)</span>
+                    <span class="text-[10px] text-slate-400 block">Kompresi, Pencahayaan, Filtering, Derau (Noise), dan Transformasi Geometris penuh.</span>
+                  </div>
+                </label>
               </div>
-              <input type="range" id="attack-intensity" min="10" max="95" value="75" step="1" class="w-full accent-cyan-400 cursor-pointer">
+              <p class="text-[10px] font-mono text-slate-400 leading-relaxed">
+                Sistem akan menguji Stego-Image secara berurutan per serangan sehingga progres terlihat langsung dan dapat dihentikan kapan saja.
+              </p>
             </div>
 
             <!-- Persistent Alert Box for Robustness Lab -->
@@ -793,6 +825,15 @@
               <i data-lucide="flame" class="w-4 h-4"></i>
               <span>Jalankan Serangan &amp; Uji Pemulihan</span>
             </button>
+            <div id="suite-action-buttons" class="hidden flex gap-2">
+              <button type="button" id="btn-run-suite" class="flex-1 cyber-btn-primary text-slate-950 font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50">
+                <i data-lucide="activity" class="w-4 h-4"></i>
+                <span>Jalankan Auto Stress-Test</span>
+              </button>
+              <button type="button" id="btn-stop-suite" class="hidden px-4 py-3 rounded-xl text-xs font-mono font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 cursor-pointer">
+                Hentikan
+              </button>
+            </div>
             <button type="button" id="btn-run-benchmark" class="hidden w-full cyber-btn-primary text-slate-950 font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50">
               <i data-lucide="swords" class="w-4 h-4"></i>
               <span>Mulai Arena LSB vs Robust</span>
@@ -938,6 +979,84 @@
                 <div id="bench-robust-output" class="p-2.5 bg-slate-900 rounded-xl border border-slate-800 text-[11px] font-mono break-all min-h-[44px] text-slate-300">&mdash;</div>
               </div>
             </div>
+          </div>
+
+          <!-- Auto Stress-Test Results -->
+          <div id="attack-suite-results" class="hidden glass-panel rounded-2xl p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+              <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-emerald-400 flex items-center space-x-2">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+                <span>Rapor Ketahanan Pesan (Auto Stress-Test)</span>
+              </h2>
+              <span id="suite-mode-pill" class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">Siap Diuji</span>
+            </div>
+
+            <!-- Progress Bar -->
+            <div id="suite-progress-wrap" class="hidden space-y-1.5 bg-slate-950/80 p-3.5 rounded-xl border border-slate-800">
+              <div class="flex justify-between items-center text-[11px] font-mono">
+                <span id="suite-progress-label" class="text-cyan-300">Menyiapkan pengujian...</span>
+                <span id="suite-progress-pct" class="text-slate-300 font-bold">0%</span>
+              </div>
+              <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                <div id="suite-progress-bar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Empty Placeholder -->
+            <div id="suite-empty-placeholder" class="text-center py-10 space-y-2 border border-dashed border-slate-800 rounded-2xl bg-slate-950/50">
+              <i data-lucide="activity" class="w-8 h-8 mx-auto text-slate-600"></i>
+              <p class="text-xs font-mono text-slate-400 max-w-md mx-auto leading-relaxed">
+                Unggah Stego-Image (atau kirim dari tab Sisipkan), pilih paket uji di kiri, lalu klik <strong class="text-slate-200">Jalankan Auto Stress-Test</strong> untuk melihat seberapa kuat pesan bertahan di berbagai serangan.
+              </p>
+            </div>
+
+            <!-- Survivability Scorecard -->
+            <div id="suite-scorecard" class="hidden space-y-3 bg-slate-950/85 p-4 rounded-2xl border border-slate-800">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p class="text-[10px] font-mono text-slate-400 uppercase">Skor Daya Tahan Pesan</p>
+                  <div class="flex items-baseline space-x-2.5 mt-0.5">
+                    <span id="suite-score-ratio" class="text-2xl font-black font-mono text-white">0 / 0</span>
+                    <span id="suite-score-pct" class="text-sm font-bold font-mono text-cyan-300">(0%)</span>
+                  </div>
+                </div>
+                <span id="suite-verdict-badge" class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">&mdash;</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+                <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800">
+                  <span class="text-slate-500 text-[10px] block">Rata-rata PSNR</span>
+                  <span id="suite-avg-psnr" class="text-cyan-300 font-bold">&mdash;</span>
+                </div>
+                <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800">
+                  <span class="text-slate-500 text-[10px] block">Rata-rata Pre-ECC BER</span>
+                  <span id="suite-avg-ber" class="text-indigo-300 font-bold">&mdash;</span>
+                </div>
+                <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800 col-span-2 sm:col-span-1">
+                  <span class="text-slate-500 text-[10px] block">Ringkasan Kategori</span>
+                  <span id="suite-category-summary" class="text-slate-200 font-semibold">&mdash;</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Results Matrix Table -->
+            <div id="suite-table-wrap" class="hidden overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70">
+              <table class="w-full text-left font-mono text-[11px]">
+                <thead class="bg-slate-900/90 text-slate-400 text-[10px] uppercase border-b border-slate-800">
+                  <tr>
+                    <th class="py-2.5 px-3">Kategori &amp; Serangan</th>
+                    <th class="py-2.5 px-3">Status</th>
+                    <th class="py-2.5 px-3">Pre-ECC BER</th>
+                    <th class="py-2.5 px-3">Koreksi RS-ECC</th>
+                    <th class="py-2.5 px-3">PSNR / SSIM</th>
+                    <th class="py-2.5 px-3">Catatan</th>
+                  </tr>
+                </thead>
+                <tbody id="suite-results-body" class="divide-y divide-slate-800/70"></tbody>
+              </table>
+            </div>
+
+            <!-- Automated Explanation Panel -->
+            <div id="suite-explanation-box" class="hidden rounded-2xl p-4 border border-cyan-500/30 bg-cyan-950/20 text-xs font-mono text-slate-300 space-y-2 leading-relaxed"></div>
           </div>
 
         </div>

@@ -666,6 +666,45 @@ assert(document.getElementById('bench-verdict-banner').textContent.includes('WIN
   assert(afterHttpErrText.includes('Unable to process attack.'));
   assert.strictEqual(document.getElementById('attack-recovery-status').textContent, 'ERROR');
 
+  // 7. Auto Stress-Test Suite: runs quick preset (6 attacks), builds scorecard, matrix, & explanation safely
+  app.switchLabMode('suite');
+  assert.strictEqual(app.state.labMode, 'suite');
+  assert(!document.getElementById('attack-suite-results').classList.contains('hidden'));
+  assert(document.getElementById('attack-single-results').classList.contains('hidden'));
+
+  let suiteCallIdx = 0;
+  global.fetch = async () => {
+    suiteCallIdx += 1;
+    const isFail = suiteCallIdx === 6; // e.g., Rotate fails while 5 others succeed
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        attacked_image_base64: 'AAAA',
+        attack_metrics: { mse: isFail ? 250.0 : 8.5, psnr: isFail ? 24.1 : 38.8, ssim: isFail ? 0.61 : 0.96 },
+        recovered_message: isFail ? '' : 'Suite<script>alert(1)</script>OK',
+        decode_status: isFail ? 'fail' : 'success',
+        error: isFail ? 'Payload header destroyed by <img src=x onerror=alert(1)>' : '',
+        mode_used: 'robust',
+        ecc_stats: { corrected: isFail ? 0 : 2, success: !isFail },
+        ecc_success: !isFail,
+        channel_ber: isFail ? 0.48 : 0.02,
+      })
+    };
+  };
+
+  await app.submitStressSuite();
+  assert.strictEqual(suiteCallIdx, 6, 'Quick preset must run all 6 attacks');
+  assert.strictEqual(document.getElementById('suite-score-ratio').textContent, '5 / 6');
+  assert.strictEqual(document.getElementById('suite-score-pct').textContent, '(83%)');
+  assert.strictEqual(document.getElementById('suite-verdict-badge').textContent, 'SANGAT TANGGUH');
+  const suiteTbodyHtml = document.getElementById('suite-results-body').innerHTML;
+  assert(!suiteTbodyHtml.includes('<script>alert(1)</script>'), 'XSS in suite recovered message must be escaped');
+  assert(!suiteTbodyHtml.includes('<img src=x onerror=alert(1)>'), 'XSS in suite error must be escaped');
+  assert(suiteTbodyHtml.includes('SELAMAT'));
+  assert(suiteTbodyHtml.includes('HANCUR'));
+  assert(document.getElementById('suite-explanation-box').innerHTML.includes('Analisis Otomatis Ketahanan Pesan'));
+
   console.log('NODE_FRONTEND_TESTS_OK');
 })().catch((err) => {
   console.error(err);
