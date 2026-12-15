@@ -371,6 +371,74 @@ class TestQAIndustrialHardening(unittest.TestCase):
         self.assertEqual(res_wrong_key["status"], "fail")
         self.assertIn("auto_switched", res_wrong_key)
 
+    def test_run_attack_auto_switches_and_reports_damage_percentages(self):
+        """run_attack must auto-switch robust/lsb mismatch and report damage percentages."""
+        x = np.linspace(0, 1, 256)
+        y = np.linspace(0, 1, 256)
+        xv, yv = np.meshgrid(x, y)
+        cover_arr = np.stack([
+            120 + 60 * np.sin(xv * 6) * np.cos(yv * 4),
+            110 + 50 * np.cos(xv * 5 + yv * 3),
+            130 + 40 * np.sin(yv * 7),
+        ], axis=-1).clip(0, 255).astype(np.uint8)
+        cover_bytes = engine._img_to_png_bytes(cover_arr)
+
+        enc = engine.encode(cover_bytes, "AutoSwitchTest2026", mode="robust", key="KunciRahasia")
+        stego_bytes = base64.b64decode(enc["stego_image_base64"])
+
+        # Caller passes mode="lsb" (e.g. default UI radio), engine should auto-detect robust
+        att = engine.run_attack(stego_bytes, "jpeg", 75.0, mode="lsb", key="KunciRahasia")
+        self.assertEqual(att["mode_used"], "robust")
+        self.assertTrue(att["auto_switched"])
+        self.assertEqual(att["decode_status"], "success")
+        self.assertEqual(att["recovered_message"], "AutoSwitchTest2026")
+        self.assertIn("bit_damage_pct", att)
+        self.assertIn("image_damage_pct", att)
+        self.assertIn("pixel_changed_pct", att)
+        self.assertTrue(att["pre_attack_valid"])
+        self.assertEqual(att["pre_attack_status"], "ok")
+        self.assertGreaterEqual(att["image_damage_pct"], 0.0)
+        self.assertGreaterEqual(att["bit_damage_pct"], 0.0)
+
+    def test_robust_white_and_black_top_border_roundtrip_and_jpeg(self):
+        """DC headroom shift prevents [0,255] clipping from wiping out top-row header blocks."""
+        rng = np.random.default_rng(7)
+        for fill_val in (255, 0):
+            cover_arr = rng.integers(40, 210, (256, 256, 3), dtype=np.uint8)
+            cover_arr[:24, :, :] = fill_val
+            cover_bytes = engine._img_to_png_bytes(cover_arr)
+
+            enc = engine.encode(cover_bytes, "BorderHeaderOK", mode="robust", key="KunciBorder")
+            stego_bytes = base64.b64decode(enc["stego_image_base64"])
+
+            dec = engine.decode(stego_bytes, mode="robust", key="KunciBorder")
+            self.assertEqual(dec["status"], "success", f"Clean decode failed for fill={fill_val}")
+            self.assertEqual(dec["extracted_message"], "BorderHeaderOK")
+
+            att = engine.run_attack(stego_bytes, "jpeg", 75.0, mode="robust", key="KunciBorder")
+            self.assertEqual(att["decode_status"], "success", f"JPEG 75 failed for fill={fill_val}")
+            self.assertEqual(att["recovered_message"], "BorderHeaderOK")
+
+    def test_run_attack_reports_pre_attack_baseline_errors(self):
+        """run_attack must distinguish missing key, wrong key, and unencoded images."""
+        img_io, _ = generate_image(256, 256)
+        raw_cover = img_io.getvalue()
+
+        att_no_payload = engine.run_attack(raw_cover, "jpeg", 75.0, mode="robust", key=None)
+        self.assertFalse(att_no_payload["pre_attack_valid"])
+        self.assertEqual(att_no_payload["pre_attack_status"], "no_payload")
+
+        enc = engine.encode(raw_cover, "KeyedPayload", mode="lsb", key="RightKey")
+        stego_bytes = base64.b64decode(enc["stego_image_base64"])
+
+        att_missing = engine.run_attack(stego_bytes, "brightness", 10.0, mode="lsb", key=None)
+        self.assertFalse(att_missing["pre_attack_valid"])
+        self.assertEqual(att_missing["pre_attack_status"], "missing_key")
+
+        att_wrong = engine.run_attack(stego_bytes, "brightness", 10.0, mode="lsb", key="WrongKey")
+        self.assertFalse(att_wrong["pre_attack_valid"])
+        self.assertEqual(att_wrong["pre_attack_status"], "wrong_key")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

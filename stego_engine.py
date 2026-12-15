@@ -582,9 +582,7 @@ def robust_encode(
         )
 
     # --- Embed into Y channel via QIM ---
-    # -- [FIX-2b] Epsilon bias prevents zero-block DCT issues on near-uniform areas --
-    img = np.clip(img + 1e-3, 0, 255)
-    ycrcb = cv2.cvtColor(img.astype(np.uint8), cv2.COLOR_RGB2YCrCb).astype(np.float64)
+    ycrcb = cv2.cvtColor(cover, cv2.COLOR_RGB2YCrCb).astype(np.float64)
     Y = ycrcb[:, :, 0]
 
     used_positions = np.flatnonzero(bit_index_by_coeff >= 0)
@@ -599,6 +597,7 @@ def robust_encode(
         dct_block = dctn(block, type=2, norm="ortho")
 
         base = block_index * nz
+        block_modified = False
         for offset, (zr, zc) in enumerate(MID_FREQ_INDICES):
             bit_pos = int(bit_index_by_coeff[base + offset])
             if bit_pos < 0:
@@ -607,6 +606,7 @@ def robust_encode(
             dct_block[zr, zc] = _qim_embed(
                 orig_c, bitstream[bit_pos], DCT_EMBED_STRENGTH
             )
+            block_modified = True
             if len(dct_coeffs_preview) < 8:
                 dct_coeffs_preview.append({
                     "block": f"({brow},{bcol})",
@@ -616,10 +616,26 @@ def robust_encode(
                     "bit": int(bitstream[bit_pos]),
                 })
 
-        Y[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK] = idctn(dct_block, type=2, norm="ortho")
+        if block_modified:
+            y_block = idctn(dct_block, type=2, norm="ortho")
+            # Prevent [0, 255] RGB clipping on white/black/bright-sky blocks by
+            # shifting only the block's Y DC offset (preserves all AC QIM coeffs).
+            cr_off = ycrcb[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK, 1] - 128.0
+            cb_off = ycrcb[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK, 2] - 128.0
+            dr = 1.403 * cr_off
+            dg = -0.714 * cr_off - 0.344 * cb_off
+            db = 1.773 * cb_off
+            rgb_min = float(np.minimum(np.minimum(y_block + dr, y_block + dg), y_block + db).min())
+            rgb_max = float(np.maximum(np.maximum(y_block + dr, y_block + dg), y_block + db).max())
+            if (rgb_max > 254.5 or rgb_min < 0.5) and (rgb_max - rgb_min) <= 254.0:
+                if rgb_max > 254.5:
+                    y_block -= (rgb_max - 254.5)
+                elif rgb_min < 0.5:
+                    y_block += (0.5 - rgb_min)
+            Y[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK] = y_block
 
     ycrcb[:, :, 0] = Y
-    stego = cv2.cvtColor(np.clip(ycrcb, 0, 255).astype(np.uint8), cv2.COLOR_YCrCb2RGB)
+    stego = cv2.cvtColor(np.clip(np.rint(ycrcb), 0, 255).astype(np.uint8), cv2.COLOR_YCrCb2RGB)
 
     # --- Animation trace ---
     trace_bits = _bytes_to_bits(payload_bytes[:trace_chars])
@@ -663,21 +679,24 @@ def _robust_extract_all_bits(
     nz = len(MID_FREQ_INDICES)
     total_avail = num_bh * num_bw * nz
     limit = min(total_avail, max_bits) if max_bits is not None else total_avail
-    all_bits = np.empty(limit, dtype=np.uint8)
-    k = 0
-    for brow in range(num_bh):
-        for bcol in range(num_bw):
-            if k >= limit:
-                return all_bits
-            r0, c0 = brow * DCT_BLOCK, bcol * DCT_BLOCK
-            block = Y[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK].copy()
-            dct_block = dctn(block, type=2, norm="ortho")
-            for (zr, zc) in MID_FREQ_INDICES:
-                if k >= limit:
-                    return all_bits
-                all_bits[k] = _qim_decode(dct_block[zr, zc], DCT_EMBED_STRENGTH)
-                k += 1
-    return all_bits
+    if limit <= 0:
+        return np.empty(0, dtype=np.uint8)
+
+    blocks_needed = (limit + nz - 1) // nz
+    # Reshape Y into (num_bh, num_bw, DCT_BLOCK, DCT_BLOCK) and flatten block axis
+    y_crop = Y[: num_bh * DCT_BLOCK, : num_bw * DCT_BLOCK]
+    blocks = (
+        y_crop.reshape(num_bh, DCT_BLOCK, num_bw, DCT_BLOCK)
+        .transpose(0, 2, 1, 3)
+        .reshape(num_bh * num_bw, DCT_BLOCK, DCT_BLOCK)[:blocks_needed]
+    )
+    dct_blocks = dctn(blocks, type=2, norm="ortho", axes=(-2, -1))
+    rows_idx = [r for (r, _) in MID_FREQ_INDICES]
+    cols_idx = [c for (_, c) in MID_FREQ_INDICES]
+    coeffs = dct_blocks[:, rows_idx, cols_idx].reshape(-1)[:limit]
+    # Vectorized _qim_decode: bit = round(c / (delta / 2)) & 1
+    half = DCT_EMBED_STRENGTH / 2.0
+    return (np.round(coeffs / half).astype(np.int64) & 1).astype(np.uint8)
 
 
 def _robust_payload_positions(
@@ -1354,15 +1373,39 @@ def _measure_channel_ber(
 ) -> Tuple[float, int, int]:
     """Measure raw pre-ECC bit error rate between pre-attack and post-attack stego."""
     if mode == "robust":
-        all_ref = _robust_extract_all_bits(stego)
+        total_avail = (
+            (stego.shape[0] // DCT_BLOCK)
+            * (stego.shape[1] // DCT_BLOCK)
+            * len(MID_FREQ_INDICES)
+        )
         _, _, meta = _robust_decode_with_meta(stego, seed_key=seed_key)
-        n_bits = min(int(meta.get("total_bits", HEADER_TOTAL_BITS)), int(all_ref.size))
-        ref_bits = all_ref[:n_bits]
-        att_bits = _robust_extract_all_bits(attacked)[:n_bits]
-        total = int(min(ref_bits.size, att_bits.size))
+        if not meta.get("valid_header"):
+            n_bits = min(HEADER_TOTAL_BITS, total_avail)
+            pos = np.arange(n_bits)
+        else:
+            orig_len = int(meta.get("length", 0))
+            hdr_pos = np.arange(min(HEADER_TOTAL_BITS, total_avail))
+            if orig_len > 0 and (not meta.get("keyed_scatter") or seed_key):
+                num_blocks = math.ceil(orig_len / RS_DATA_K)
+                rs_bit_count = (orig_len + num_blocks * RS_NSYM) * 8
+                pay_pos = _robust_payload_positions(
+                    total_avail,
+                    rs_bit_count,
+                    seed_key if meta.get("keyed_scatter") else None,
+                )
+                pos = np.concatenate([hdr_pos, pay_pos])
+            else:
+                pos = hdr_pos
+        if pos.size == 0:
+            return 0.0, 0, 0
+        max_needed = int(pos.max()) + 1
+        all_ref = _robust_extract_all_bits(stego, max_bits=max_needed)
+        all_att = _robust_extract_all_bits(attacked, max_bits=max_needed)
+        valid_pos = pos[pos < min(int(all_ref.size), int(all_att.size))]
+        total = int(valid_pos.size)
         if total == 0:
             return 0.0, 0, 0
-        errors = int(np.count_nonzero(ref_bits[:total] != att_bits[:total]))
+        errors = int(np.count_nonzero(all_ref[valid_pos] != all_att[valid_pos]))
         return errors / total, errors, total
 
     _, meta_lsb = _lsb_decode_with_meta(stego, seed_key=seed_key)
@@ -1401,30 +1444,76 @@ def run_attack(
     attacked = apply_attack(stego, attack_type, intensity, rng=rng)
 
     metrics = compute_metrics(stego, attacked)
+    pixel_changed_pct = round(
+        float(np.count_nonzero(np.any(stego != attacked, axis=2)))
+        / float(stego.shape[0] * stego.shape[1])
+        * 100.0,
+        2,
+    )
+    image_damage_pct = round(max(0.0, (1.0 - float(metrics["ssim"])) * 100.0), 2)
+
+    def _inspect_pre_attack(target_mode: str) -> Tuple[Optional[bytes], Dict[str, Any]]:
+        try:
+            if target_mode == "robust":
+                r_raw, _, r_meta = _robust_decode_with_meta(stego, seed_key=key)
+                return (r_raw if r_meta.get("valid_header") else None), r_meta
+            l_raw, l_meta = _lsb_decode_with_meta(stego, seed_key=key)
+            return (l_raw if l_meta.get("valid_header") else None), l_meta
+        except Exception:
+            return None, {"valid_header": False}
+
+    effective_mode = mode
+    auto_switched = False
+    orig_raw, orig_meta = _inspect_pre_attack(mode)
+    if not orig_meta.get("valid_header"):
+        alt_mode = "robust" if mode == "lsb" else "lsb"
+        alt_raw, alt_meta = _inspect_pre_attack(alt_mode)
+        if alt_meta.get("valid_header"):
+            effective_mode = alt_mode
+            orig_raw = alt_raw
+            orig_meta = alt_meta
+            auto_switched = True
+
+    pre_attack_valid = True
+    pre_attack_status = "ok"
+    pre_attack_error = ""
+    if not orig_meta.get("valid_header"):
+        pre_attack_valid = False
+        pre_attack_status = "no_payload"
+        pre_attack_error = (
+            "Gambar yang diunggah tidak mengandung header Stego yang valid sebelum serangan "
+            "(pastikan Anda mengunggah Stego-PNG lossless hasil Encode, bukan Cover asli atau JPEG)."
+        )
+    elif orig_meta.get("encrypted") and not key:
+        pre_attack_valid = False
+        pre_attack_status = "missing_key"
+        pre_attack_error = (
+            "Stego-PNG ini terenkripsi AES-256-GCM. Masukkan Stego-Key yang sama dengan proses Encode "
+            "pada kolom Stego-Key di Lab sebelum menjalankan uji ketahanan."
+        )
+    elif key:
+        try:
+            if orig_raw is None:
+                raise security.DecryptionError("Wrong Stego-Key")
+            _decrypt_payload(orig_raw, key, effective_mode)
+        except security.DecryptionError:
+            pre_attack_valid = False
+            pre_attack_status = "wrong_key"
+            pre_attack_error = (
+                "Stego-Key salah atau tidak cocok dengan Stego-PNG ini. Periksa kembali password Anda."
+            )
+
     try:
-        channel_ber, ch_err, ch_tot = _measure_channel_ber(stego, attacked, mode, key)
+        channel_ber, ch_err, ch_tot = _measure_channel_ber(stego, attacked, effective_mode, key)
     except Exception:
         channel_ber, ch_err, ch_tot = 0.0, 0, 0
-
-    orig_raw: Optional[bytes] = None
-    try:
-        if mode == "robust":
-            orig_raw, _, orig_meta = _robust_decode_with_meta(stego, seed_key=key)
-            if not orig_meta.get("valid_header"):
-                orig_raw = None
-        else:
-            orig_raw, orig_meta = _lsb_decode_with_meta(stego, seed_key=key)
-            if not orig_meta.get("valid_header"):
-                orig_raw = None
-    except Exception:
-        orig_raw = None
 
     ecc_stats = {"detected": 0, "corrected": 0, "residual": 0, "success": True}
     decode_status = "success"
     error_reason = ""
     raw = b""
     try:
-        if mode == "robust":
+        if effective_mode == "robust":
             raw, ecc_stats, meta = _robust_decode_with_meta(attacked, seed_key=key)
             if not ecc_stats.get("success", False):
                 raise ValueError("Reed-Solomon ECC recovery failed (residual byte errors remain).")
@@ -1437,7 +1526,7 @@ def run_attack(
             raise ValueError("Extracted payload corrupted by attack.")
 
         if key:
-            message = _decrypt_payload(raw, key, mode)
+            message = _decrypt_payload(raw, key, effective_mode)
         elif meta.get("encrypted"):
             raise security.DecryptionError("Encrypted payload requires Stego-Key to verify recovery.")
         else:
@@ -1459,10 +1548,10 @@ def run_attack(
         }:
             error_reason = msg_str
         else:
-            logger.debug("Attack decode validation failed for mode=%s: %s", mode, msg_str)
+            logger.debug("Attack decode validation failed for mode=%s: %s", effective_mode, msg_str)
             error_reason = "Payload header destroyed by attack."
     except Exception:
-        logger.exception("Unexpected attack decode failure for mode=%s", mode)
+        logger.exception("Unexpected attack decode failure for mode=%s", effective_mode)
         message = ""
         decode_status = "fail"
         ecc_stats["success"] = False
@@ -1470,18 +1559,30 @@ def run_attack(
 
     if decode_status == "success":
         ber = 0.0
-    elif orig_raw is not None and len(raw) > 0 and not key:
+    elif orig_raw is not None and len(raw) > 0:
         ber = max(0.0001, compute_ber(_bytes_to_bits(orig_raw), _bytes_to_bits(raw)))
     else:
         ber = 1.0
 
+    bit_damage_pct = round(
+        (channel_ber * 100.0) if ch_tot > 0 else (ber * 100.0),
+        2,
+    )
+
     return {
         "attacked_image_base64": _img_to_png_b64(attacked),
         "attack_metrics": metrics,
+        "pixel_changed_pct": pixel_changed_pct,
+        "image_damage_pct": image_damage_pct,
+        "bit_damage_pct": bit_damage_pct,
+        "pre_attack_valid": pre_attack_valid,
+        "pre_attack_status": pre_attack_status,
+        "pre_attack_error": pre_attack_error,
         "recovered_message": message,
         "decode_status": decode_status,
         "error": error_reason,
-        "mode_used": mode,
+        "mode_used": effective_mode,
+        "auto_switched": auto_switched,
         "ecc_stats": ecc_stats,
         "ecc_success": bool(ecc_stats.get("success", False)),
         "ber": round(ber, 4),

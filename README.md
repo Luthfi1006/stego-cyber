@@ -59,9 +59,10 @@ Proyek **Stego-Cyber** dibangun sebagai laboratorium eksperimen interaktif yang 
   3. **Modulasi Bit:** Perbandingan bit sebelum vs sesudah (`MATCHED` vs `FLIPPED ±1`) pada LSB, atau langkah kuantisasi **QIM** + proteksi paritas **Reed-Solomon** pada mode Robust.
   4. **Stego Canvas:** Penyusunan stego-image akhir berformat *lossless* PNG beserta ringkasan persentase piksel yang dimodifikasi.
 
-### 3a. Validasi Kapasitas & Peringatan Proaktif (Batas Upload & Mode Robust)
+### 3a. Validasi Kapasitas, Resize 1-Klik & Peringatan Proaktif
 * **Validasi Pra-Unggah (Client & Server):** Menolak otomatis file yang melebihi **32 MB**, dimensi gambar di atas **8 MP (8.000.000 piksel)**, format non-gambar, atau pesan di atas **256 KB** sebelum membebani memori.
-* **Peringatan Khusus Mode Robust DCT+ECC:** Menampilkan perbandingan langsung kapasitas **PRNG-LSB vs Robust DCT+ECC** untuk gambar yang diunggah, memperingatkan jika payload melebihi kuota Robust (termasuk tambahan *envelope* `+49B AES-256-GCM`), menolak gambar berwarna polos/seragam (*uniform color*), serta memberi notifikasi jika pengguna mengunggah file *lossy* (`.jpg`/`.webp`) pada tab Decode.
+* **Perkecil Otomatis ke ≤ 8 MP (Lokal di Browser):** Jika pengguna mengunggah foto kamera beresolusi tinggi (`> 8 MP`) di tab **Sisipkan**, **Bitplane**, atau **Arena Adu Langsung**, muncul tombol 1-klik yang mengecilkan foto secara proporsional di `<canvas>` lokal browser (hingga `≤ 7,5 MP`) tanpa mengirim file mentah ke server atau internet.
+* **Peringatan Khusus Mode Robust DCT+ECC:** Menampilkan perbandingan langsung kapasitas **PRNG-LSB vs Robust DCT+ECC** untuk gambar yang diunggah, memperingatkan jika payload melebihi kuota Robust (termasuk tambahan *envelope* `+49B AES-256-GCM`), menolak gambar berwarna polos/seragam (*uniform color*), memberi notifikasi jika mengunggah file *lossy* (`.jpg`/`.webp`) pada tab Decode, serta catatan edukatif risiko *clipping* tepi putih/hitam mentok (`255`/`0`).
 
 ### 4. Bitplane Viewer (8 Lapisan Citra Biner)
 * Memecah citra menjadi 8 bidang biner dari **Bitplane 0 (LSB)** hingga **Bitplane 7 (MSB)**.
@@ -75,7 +76,7 @@ Proyek **Stego-Cyber** dibangun sebagai laboratorium eksperimen interaktif yang 
   * **Radiometrik** (Penyesuaian Brightness dan Contrast).
   * **Geometrik** (Cropping dan Rotasi).
 * **Head-to-Head Comparison:** Menampilkan secara otomatis apakah Mode LSB dan Mode Robust berhasil diekstrak setelah diserang, lengkap dengan log pemulihan byte dari Reed-Solomon.
-* **Auto Stress-Test (Uji Otomatis):** Menjalankan rangkaian serangan secara berurutan (paket **Cepat 6 tes** atau **Lengkap 12 tes** lintas Kompresi, Pencahayaan, Filtering, Derau, dan Geometris), lengkap dengan *progress bar*, tombol **Hentikan**, **Survivability Scorecard** (persentase & predikat ketahanan), tabel matriks BER/ECC/PSNR, dan panel penjelasan teknis otomatis.
+* **Auto Stress-Test (Uji Otomatis):** Menjalankan rangkaian serangan secara berurutan dengan **3 paket preset**: **Cepat (6 tes inti)**, **Uji Titik Patah (15 poin bertingkat)**, atau **Lengkap (12 tes lintas Kompresi, Pencahayaan, Filtering, Derau, dan Geometris)** — lengkap dengan validasi baseline pra-serangan, *progress bar*, tombol **Hentikan**, **Survivability Scorecard** (persentase & predikat ketahanan), tabel matriks (`Rusak Bit %`, `Rusak Visual %`, `ECC`, `PSNR`), serta panel penjelasan teknis otomatis.
 
 ### 6. Metrik Kualitas Citra Otomatis
 * Menghitung nilai **MSE** (*Mean Squared Error*), **PSNR** (*Peak Signal-to-Noise Ratio* dalam satuan dB), dan **SSIM** (*Structural Similarity Index Measure*) secara otomatis antara cover-image dan stego-image.
@@ -141,23 +142,25 @@ $$\text{Stego Image} \xrightarrow{\text{LSB / DCT Extract}} \text{Raw Bitstream}
 
 ```text
 stego-cyber/
-├── .gitignore                          # Filter file temporary & cache Python
-├── README.md                           # Dokumentasi komprehensif proyek
-├── project_brief_steganografi_web_app.md# Dokumen spesifikasi teknis (v3.0)
-├── requirements.txt                    # Daftar dependensi pustaka Python
-├── app.py                              # Server Flask, strict CSP headers & routing API
-├── security.py                         # Kriptografi AES-256-GCM v2 (AAD, 600k PBKDF2, zlib)
-├── stego_engine.py                     # PRNG-LSB, DCT-QIM + RS-ECC, heatmap & benchmark engine
-├── test_phase1.py                      # 18 unit tests inti (crypto, LSB, DCT, attacks)
-├── test_qa_suite.py                    # 24 QA & boundary tests (API, MIME, 14 attacks)
-├── test_security_and_ux.py             # 19 security, CSP, crypto v2 & Node DOM/XSS tests
+├── .gitignore                                 # Filter file temporary & cache Python
+├── AGENTS.md                                  # Panduan arsitektur & batas kompatibilitas
+├── Dokumentasi_Presentasi_StegoLab_Lengkap.docx # Dokumen presentasi tim, fungsi file & analogi
+├── README.md                                  # Dokumentasi komprehensif proyek
+├── project_brief_steganografi_web_app.md      # Dokumen spesifikasi teknis awal (v3.0)
+├── requirements.txt                           # Daftar dependensi pustaka Python
+├── app.py                                     # Server Flask, strict CSP headers, anti-CSRF & API
+├── security.py                                # Kriptografi AES-256-GCM v2 (AAD, 600k PBKDF2, zlib)
+├── stego_engine.py                            # PRNG-LSB, DCT-QIM + RS-ECC, DC shift & attack engine
+├── test_phase1.py                             # 18 unit tests inti (crypto, LSB, DCT, attacks)
+├── test_qa_suite.py                           # 27 QA & boundary tests (API, MIME, 13 attacks, edge)
+├── test_security_and_ux.py                    # 19 security, CSP, crypto v2 & Node DOM/XSS tests
 ├── templates/
-│   └── index.html                      # Web UI modern 100% CSP-clean & offline-ready
+│   └── index.html                             # Web UI 5-Tab 100% CSP-clean & offline-ready
 └── static/
     └── js/
-        ├── vendor/                     # Tailwind & Lucide lokal (zero CDN)
-        ├── tailwind-config.js          # Konfigurasi tema eksternal (CSP script-src 'self')
-        └── app.js                      # Controller frontend, pipeline lintas-tab & visualizer
+        ├── vendor/                            # Tailwind & Lucide lokal (zero CDN)
+        ├── tailwind-config.js                 # Konfigurasi tema eksternal (CSP script-src 'self')
+        └── app.js                             # Controller frontend, resize ≤8 MP, stress-test & visualizer
 ```
 
 ---
@@ -209,16 +212,19 @@ python test_phase1.py
 python test_qa_suite.py
 python test_security_and_ux.py
 ```
-Jika seluruh pengujian lolos, ketiga suite (**61 test cases** mencakup backend, kriptografi, keamanan web/CSP, dan JS DOM/XSS) akan melaporkan status `OK`.
+Jika seluruh pengujian lolos, ketiga suite (**64 test cases** = 18 unit test + 27 QA/boundary test + 19 security & JS DOM/XSS test) akan melaporkan status `OK`.
 
 ---
 
 ## 📖 Panduan Penggunaan Fitur (Untuk Anggota Tim)
 
-Setelah server berjalan di `http://127.0.0.1:5000`, antarmuka web akan menampilkan **4 tab utama** yang dapat diklik:
+Setelah server berjalan di `http://127.0.0.1:5000`, antarmuka web akan menampilkan **Dashboard** beranda beserta **4 tab laboratorium utama** yang dapat diklik:
+
+### Beranda: Dashboard Edukatif & Navigasi Cepat
+- Menjelaskan **apa itu steganografi**, perbedaannya dengan kriptografi (*defense-in-depth*), alur kerja 4 tahap, cara kerja algoritma web (**PRNG-LSB**, **Robust DCT+QIM+RS**, dan keamanan **AES-256-GCM** lokal), panduan memilih mode, serta tombol pintas menuju masing-masing modul.
 
 ### Tab 1: Sisipkan (Encode)
-1. **Unggah Cover Image** (*drag-and-drop* atau klik area unggah). Format: PNG, JPG, BMP, WebP (maksimal 32 MB / 8 MP).
+1. **Unggah Cover Image** (*drag-and-drop* atau klik area unggah). Format: PNG, JPG, BMP, WebP (maksimal 32 MB / 8 MP — tersedia tombol 1-klik **Perkecil Otomatis ke ≤ 8 MP (Lokal)** di browser jika resolusi terlalu besar).
 2. **Pilih Domain Penyisipan:**
    - **PRNG-LSB** — kapasitas sangat besar, namun rapuh terhadap kompresi/editing.
    - **Robust DCT+ECC** — kapasitas jauh lebih kecil (~1/80 dari LSB karena memakai blok DCT $8\times 8$, pengulangan header $7\times$, dan paritas Reed-Solomon), namun tahan serangan JPEG/blur/noise.
@@ -242,8 +248,8 @@ Setelah server berjalan di `http://127.0.0.1:5000`, antarmuka web akan menampilk
 
 ### Tab 4: Robustness Lab (Simulasi Serangan)
 Tab ini menyediakan **3 mode pengujian**:
-1. **Uji 1 Gambar Stego (Single Target):** Pilih 1 jenis serangan dari 14 opsi, atur slider intensitas, lalu amati gambar pasca-serangan, metrik kerusakan (`MSE`, `PSNR`, `SSIM`, `Pre-ECC BER`, `Post-ECC BER`), dan status pemulihan pesan.
-2. **Auto Stress-Test (Uji Otomatis):** Pilih paket **Cepat (6 Serangan Inti)** atau **Lengkap (12 Serangan Lintas Kategori)**. Sistem menguji Stego-Image satu per satu secara real-time, menampilkan **Rapor Ketahanan Pesan** (*scorecard* skor `X/N`, predikat ketahanan, rata-rata PSNR & BER), tabel matriks setiap serangan, dan penjelasan otomatis mengapa kategori tertentu lolos atau gagal.
+1. **Uji 1 Gambar Stego (Single Target):** Pilih 1 jenis serangan dari 13 opsi, atur slider intensitas, lalu amati gambar pasca-serangan, metrik kerusakan (`MSE`, `PSNR`, `SSIM`, `Pre-ECC BER`, `Post-ECC BER`), dan status pemulihan pesan.
+2. **Auto Stress-Test (Uji Otomatis):** Pilih paket **Cepat (6 Serangan Inti)**, **Uji Titik Patah (15 Poin Bertingkat)**, atau **Lengkap (12 Serangan Lintas Kategori)**. Sistem memverifikasi baseline Stego-PNG terlebih dahulu, menguji serangan satu per satu secara *real-time*, lalu menampilkan **Rapor Ketahanan Pesan** (*scorecard* skor `X/N`, predikat ketahanan, rata-rata PSNR, **Rusak Bit %** vs **Rusak Visual %**), tabel matriks setiap serangan, dan penjelasan otomatis mengapa kategori tertentu lolos atau gagal (termasuk kontribusi Reed-Solomon dan efek *clipping* tepi `0`/`255`).
 3. **Arena Adu Langsung (LSB vs Robust):** Unggah 1 *Cover Image* dan pesan uji untuk menyisipkan ke kedua mode sekaligus dengan *seed* serangan identik dan membandingkan hasilnya secara berdampingan.
    - **Statistik ECC** (jika mode Robust) — jumlah byte yang terdeteksi dan dipulihkan oleh Reed-Solomon.
 
@@ -260,7 +266,7 @@ Aplikasi menyediakan RESTful API berbasis JSON dan Multipart Form:
 | `/api/encode` | `POST` | `image` (File), `message` (Str), `key` (Str, opsional), `mode` (`lsb`/`robust`) | `stego_image_base64`, `heatmap_image_base64`, metrik, dan `animation_trace` |
 | `/api/decode` | `POST` | `image` (File), `key` (Str, opsional), `mode` (`lsb`/`robust`) | `extracted_message`, `mode_used`, `auto_switched`, status ECC & auth |
 | `/api/bitplanes` | `POST` | `image` (File), `channel` (`luma`/`r`/`g`/`b`) | Array 8 gambar base64 (*bitplane* 0 sampai 7) pada kanal terpilih |
-| `/api/attack` | `POST` | `image` (File), `attack_type`, `intensity`, `mode`, `key` | `attacked_image_base64`, metrik, `channel_ber` (Pre-ECC), `ber` (Post-ECC) |
+| `/api/attack` | `POST` | `image` (File), `attack_type`, `intensity`, `mode`, `key` | `attacked_image_base64`, metrik, `channel_ber`, `ber`, `bit_damage_pct`, `image_damage_pct`, `pre_attack_valid`, `pre_attack_status` |
 | `/api/attack/benchmark` | `POST` | `image` (File cover), `message`, `attack_type`, `intensity`, `key` | Komparasi head-to-head tersinkron antara **PRNG-LSB** vs **Robust DCT+QIM+RS** |
 
 ---
@@ -321,10 +327,16 @@ Robustness Lab memfasilitasi pengujian empiris ketahanan metode steganografi ter
 
 ---
 
-## 👥 Pengembang & Lisensi
+## 👥 Tim Pengembang & Pembagian Tugas
 
-* **Pengembang:** [Luthfi Abdullah](https://github.com/Luthfi1006)
-* **Mata Kuliah:** Keamanan Siber (*Cyber Security*)
+Proyek ini dikembangkan secara kolaboratif oleh **3 anggota tim** untuk mata kuliah **Keamanan Siber (*Cyber Security*)**:
+
+| Anggota Tim | Peran Utama | Fokus Tanggung Jawab & Modul |
+|---|---|---|
+| **[Luthfi Abdullah](https://github.com/Luthfi1006)** | *Lead Architect & Core Engine* | Algoritma dual-domain (`PRNG-LSB` & `Robust DCT+QIM+Reed-Solomon`), *DC headroom shift*, metrik (`MSE/PSNR/SSIM/BER`), serta integrasi backend API (`stego_engine.py`, `app.py`). |
+| **Zaky** | *Cybersecurity, Attacks & QA* | Kriptografi terautentikasi `AES-256-GCM + PBKDF2 600k` (`security.py`), web hardening (`Strict CSP`, anti-CSRF, validasi batas/magic-byte), 13 simulator serangan, serta 64 skenario uji otomatis (`test_*.py`). |
+| **Frendi** | *Frontend UI/UX & Visualizer* | Antarmuka 5-Tab 100% offline (`templates/index.html`, Tailwind & Lucide lokal), logika DOM interaktif (`static/js/app.js`), *Bit Animator*, tombol 1-klik resize `≤ 8 MP`, *Auto Stress-Test UI*, dan dokumentasi (`README.md`). |
+
 * **Lisensi:** Proyek ini didistribusikan di bawah lisensi [MIT License](LICENSE) — bebas digunakan untuk keperluan akademis, pembelajaran, dan pengembangan lebih lanjut.
 
 ---

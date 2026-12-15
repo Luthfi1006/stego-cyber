@@ -85,7 +85,11 @@
       </button>
 
       <nav class="flex flex-wrap gap-1 sm:gap-1.5 bg-slate-950/80 p-1.5 rounded-2xl border border-slate-800/80 shadow-inner" aria-label="Navigasi Utama">
-        <button type="button" id="tab-btn-encode" class="tab-btn active px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm shadow-cyan-500/10">
+        <button type="button" id="tab-btn-dashboard" class="tab-btn active px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm shadow-cyan-500/10">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Dashboard</span>
+        </button>
+        <button type="button" id="tab-btn-encode" class="tab-btn px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60">
           <i data-lucide="lock" class="w-4 h-4"></i>
           <span>Sisipkan (Encode)</span>
         </button>
@@ -107,8 +111,337 @@
 
   <main class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-6">
 
+    <!-- SECTION DASHBOARD -->
+    <section id="section-dashboard" class="tab-content space-y-6">
+
+      <!-- Hero Banner -->
+      <div class="glass-panel rounded-3xl p-6 sm:p-8 border border-cyan-500/25 relative overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div class="lg:col-span-8 space-y-4">
+            <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-[11px] font-mono font-bold text-cyan-300">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>PLATFORM STEGANOGRAFI BERBASIS WEB &bull; 100% LOKAL OFFLINE</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
+              Sembunyikan Pesan Rahasia di Balik Piksel,
+              <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400">Audit &amp; Uji Ketahanannya.</span>
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
+              <strong class="text-white">StegoLab v4.0 PRO</strong> adalah laboratorium steganografi citra digital berbasis web yang berjalan sepenuhnya di komputer lokal Anda (<span class="font-mono text-cyan-300">localhost</span>). Aplikasi ini memadukan penyisipan bit pada domain spasial maupun frekuensi dengan enkripsi <span class="font-mono text-emerald-300">AES-256-GCM</span>, visualisasi <em>bitplane</em> forensik, serta simulasi 14 jenis serangan citra.
+            </p>
+            <div class="flex flex-wrap gap-3 pt-1">
+              <button type="button" id="btn-dash-go-encode" class="cyber-btn-primary text-slate-950 font-black py-2.5 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-lg flex items-center space-x-2 cursor-pointer">
+                <i data-lucide="lock" class="w-4 h-4"></i>
+                <span>Mulai Sisipkan Pesan</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+              <button type="button" id="btn-dash-go-decode" class="px-4 py-2.5 rounded-xl text-xs font-mono font-bold bg-slate-900/90 hover:bg-slate-800 text-cyan-300 border border-cyan-500/35 flex items-center space-x-2 transition-colors cursor-pointer">
+                <i data-lucide="unlock" class="w-4 h-4"></i>
+                <span>Ekstrak Pesan</span>
+              </button>
+              <button type="button" id="btn-dash-go-suite" class="px-4 py-2.5 rounded-xl text-xs font-mono font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 flex items-center space-x-2 transition-colors cursor-pointer">
+                <i data-lucide="activity" class="w-4 h-4"></i>
+                <span>Auto Stress-Test</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Highlight Telemetry Cards -->
+          <div class="lg:col-span-4 grid grid-cols-2 gap-3 font-mono">
+            <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
+              <span class="text-[10px] text-slate-400 uppercase">Enkripsi Payload</span>
+              <p class="text-sm font-black text-cyan-300">AES-256-GCM</p>
+              <p class="text-[10px] text-slate-400">PBKDF2 600k iterasi + AAD</p>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
+              <span class="text-[10px] text-slate-400 uppercase">Metode Stego</span>
+              <p class="text-sm font-black text-emerald-300">2 Domain</p>
+              <p class="text-[10px] text-slate-400">PRNG-LSB &amp; DCT+QIM+RS</p>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
+              <span class="text-[10px] text-slate-400 uppercase">Robustness Lab</span>
+              <p class="text-sm font-black text-rose-300">14 Serangan</p>
+              <p class="text-[10px] text-slate-400">Tunggal, Otomatis, Duel</p>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
+              <span class="text-[10px] text-slate-400 uppercase">Privasi Data</span>
+              <p class="text-sm font-black text-indigo-300">100% Offline</p>
+              <p class="text-[10px] text-slate-400">Zero Cloud &bull; CSP Ketat</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Apa Itu Steganografi & Perbandingan dengan Kriptografi -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 glass-panel rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-cyan-400 flex items-center space-x-2">
+              <i data-lucide="book-open" class="w-4 h-4"></i>
+              <span>Apa Itu Steganografi?</span>
+            </h2>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">Konsep Dasar</span>
+          </div>
+
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <strong class="text-white">Steganografi</strong> (dari bahasa Yunani <em>steganos</em> = tersembunyi dan <em>graphein</em> = menulis) adalah teknik menyembunyikan data rahasia di dalam media digital biasa&mdash;seperti gambar (<strong class="text-cyan-300">Cover Image</strong>)&mdash;sehingga keberadaan pesan tidak disadari oleh mata manusia maupun pengamat biasa.
+          </p>
+
+          <!-- 4-Step Pipeline -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 font-mono">
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1">
+              <span class="text-[10px] text-cyan-400 font-bold">1. MEDIA PEMBAWA</span>
+              <p class="text-[11px] text-slate-200 font-semibold">Cover Image</p>
+              <p class="text-[10px] text-slate-400 leading-snug">Foto PNG/JPG/WebP sebagai wadah penyamaran pesan.</p>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1">
+              <span class="text-[10px] text-indigo-400 font-bold">2. ENKRIPSI</span>
+              <p class="text-[11px] text-slate-200 font-semibold">AES-256-GCM</p>
+              <p class="text-[10px] text-slate-400 leading-snug">Pesan dikompresi &amp; dikunci kata sandi sebelum disisipkan.</p>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1">
+              <span class="text-[10px] text-emerald-400 font-bold">3. PENYISIPAN</span>
+              <p class="text-[11px] text-slate-200 font-semibold">LSB / DCT+ECC</p>
+              <p class="text-[10px] text-slate-400 leading-snug">Bit pesan ditanam ke piksel acak atau koefisien frekuensi.</p>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1">
+              <span class="text-[10px] text-amber-400 font-bold">4. KELUARAN</span>
+              <p class="text-[11px] text-slate-200 font-semibold">Stego-PNG</p>
+              <p class="text-[10px] text-slate-400 leading-snug">Tampak identik secara visual, disimpan lossless PNG.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Steganografi vs Kriptografi -->
+        <div class="lg:col-span-5 glass-panel rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-indigo-400 flex items-center space-x-2">
+              <i data-lucide="shield-check" class="w-4 h-4"></i>
+              <span>Steganografi vs Kriptografi</span>
+            </h2>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">Defense in Depth</span>
+          </div>
+
+          <div class="space-y-2.5 text-xs">
+            <div class="p-3 rounded-xl bg-slate-950/75 border border-slate-800 space-y-1">
+              <div class="flex items-center justify-between font-mono">
+                <span class="font-bold text-slate-200">Kriptografi Saja</span>
+                <span class="text-[10px] text-amber-400">Isi Terkunci, Bentuk Terlihat</span>
+              </div>
+              <p class="text-[11px] text-slate-400 leading-relaxed">
+                Mengacak pesan menjadi ciphertext (<code class="text-slate-300">x9#kQ2...</code>). Pihak ketiga langsung tahu ada komunikasi rahasia yang sedang terjadi.
+              </p>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-950/75 border border-slate-800 space-y-1">
+              <div class="flex items-center justify-between font-mono">
+                <span class="font-bold text-slate-200">Steganografi Saja</span>
+                <span class="text-[10px] text-cyan-400">Keberadaan Tersembunyi</span>
+              </div>
+              <p class="text-[11px] text-slate-400 leading-relaxed">
+                Menyamarkan pesan di dalam foto normal. Namun jika pola bit terdeteksi oleh steganalisis, teks mentah bisa langsung terbaca.
+              </p>
+            </div>
+
+            <div class="p-3 rounded-xl bg-emerald-950/25 border border-emerald-500/35 space-y-1">
+              <div class="flex items-center justify-between font-mono">
+                <span class="font-bold text-emerald-300">Pendekatan StegoLab (Keduanya)</span>
+                <span class="text-[10px] text-emerald-400 font-bold">Proteksi Ganda</span>
+              </div>
+              <p class="text-[11px] text-slate-300 leading-relaxed">
+                Pesan dienkripsi <strong class="text-white">AES-256-GCM</strong> terlebih dahulu, lalu posisi bit-nya diacak berbasis <strong class="text-white">Stego-Key</strong> sebelum ditanam ke dalam gambar.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Penjelasan Mesin Web & Dua Domain Algoritma -->
+      <div class="glass-panel rounded-2xl p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+          <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-emerald-400 flex items-center space-x-2">
+            <i data-lucide="cpu" class="w-4 h-4"></i>
+            <span>Bagaimana Web StegoLab Bekerja? (Arsitektur &amp; Algoritma)</span>
+          </h2>
+          <span class="text-[10px] font-mono text-slate-400">Backend Flask + NumPy/OpenCV/SciPy + PyCryptodome &bull; Frontend Vanilla JS</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-slate-950/80 border border-cyan-500/30 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono font-bold text-cyan-300">1. Mode PRNG-LSB (Domain Spasial)</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300">Kapasitas Besar</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Mengubah bit paling rendah (<em>Least Significant Bit</em>, $2^0$) pada kanal R, G, B piksel yang dipilih secara acak dengan generator PRNG deterministik. Perubahan intensitas maksimal hanya &plusmn;1 dari 255 sehingga nyaris tak terlihat mata (PSNR &gt; 50 dB).
+            </p>
+            <p class="text-[11px] font-mono text-slate-400 border-t border-slate-800 pt-2">
+              <strong class="text-cyan-300">Cocok untuk:</strong> Teks panjang / file rahasia yang dikirim lewat saluran lossless (PNG, ZIP, USB).
+            </p>
+          </div>
+
+          <div class="bg-slate-950/80 border border-emerald-500/30 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono font-bold text-emerald-300">2. Mode Robust DCT+QIM+RS</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Tahan Serangan</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Mengonversi gambar ke kanal luminansi (Y), memecah menjadi blok 8&times;8, lalu menanam bit pada koefisien frekuensi menengah DCT menggunakan <em>Quantization Index Modulation</em> (&Delta;=50). Header diulang 7&times; dan dilindungi paritas <strong>Reed-Solomon (NSYM=50)</strong>.
+            </p>
+            <p class="text-[11px] font-mono text-slate-400 border-t border-slate-800 pt-2">
+              <strong class="text-emerald-300">Cocok untuk:</strong> Gambar yang rentan terkompresi JPEG, penyesuaian cahaya, atau noise ringan.
+            </p>
+          </div>
+
+          <div class="bg-slate-950/80 border border-violet-500/30 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono font-bold text-violet-300">3. Keamanan Web &amp; Validasi Ketat</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-violet-500/15 text-violet-300">Local Hardened</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Berjalan 100% di CPU lokal tanpa unggah ke internet. Dilengkapi validasi <em>magic-byte</em> gambar, batas aman 32 MB / 8 MP, proteksi <em>zip-bomb</em>, anti-CSRF cross-origin, sanitasi anti-XSS, serta kebijakan <em>Content-Security-Policy</em> ketat.
+            </p>
+            <p class="text-[11px] font-mono text-slate-400 border-t border-slate-800 pt-2">
+              <strong class="text-violet-300">Jaminan Privasi:</strong> File, pesan, dan Stego-Key tidak pernah meninggalkan perangkat Anda.
+            </p>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-amber-500/25 bg-amber-950/20 px-4 py-3 text-[11px] font-mono text-slate-300 leading-relaxed flex items-start space-x-2.5">
+          <i data-lucide="info" class="w-4 h-4 text-amber-300 shrink-0 mt-0.5"></i>
+          <div>
+            <strong class="text-amber-300">Tips Cover Image &amp; Batas Piksel:</strong>
+            Foto beresolusi &gt; 8 MP dapat diperkecil 1-klik langsung di browser sebelum diproses. Selain itu, area tepi putih/hitam mentok (<code class="text-slate-200">255</code>/<code class="text-slate-200">0</code>) atau piksel jenuh (<code class="text-slate-200">&ge; 246</code>) rentan mengalami <em>clipping</em> saat serangan geser kecerahan (<code class="text-slate-200">Brightness</code>), sehingga foto natural bertekstur memberikan skor ketahanan paling optimal.
+          </div>
+        </div>
+      </div>
+
+      <!-- Panduan 4 Modul Fitur Web -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-slate-200 flex items-center space-x-2">
+            <i data-lucide="compass" class="w-4 h-4 text-cyan-400"></i>
+            <span>Jelajahi 4 Laboratorium di Web Ini</span>
+          </h2>
+          <span class="text-[11px] font-mono text-slate-400">Klik kartu atau tombol untuk langsung menuju modul</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Card Encode -->
+          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/35 flex items-center justify-center text-cyan-300">
+                <i data-lucide="lock" class="w-4 h-4"></i>
+              </div>
+              <h3 class="text-sm font-bold text-white font-mono">1. Sisipkan (Encode)</h3>
+              <p class="text-xs text-slate-400 leading-relaxed">
+                Hitung kapasitas payload otomatis, kunci pesan dengan AES-256-GCM, amati <strong>Heatmap Piksel</strong>, metrik PSNR/SSIM, dan <strong>Bit Animator 4-Tahap</strong>.
+              </p>
+            </div>
+            <button type="button" id="btn-dash-card-encode" class="w-full py-2 px-3 rounded-xl text-xs font-mono font-bold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 flex items-center justify-center space-x-1.5 transition-colors cursor-pointer">
+              <span>Buka Encode</span>
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- Card Decode -->
+          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/35 flex items-center justify-center text-blue-300">
+                <i data-lucide="unlock" class="w-4 h-4"></i>
+              </div>
+              <h3 class="text-sm font-bold text-white font-mono">2. Ekstrak (Decode)</h3>
+              <p class="text-xs text-slate-400 leading-relaxed">
+                Baca ulang pesan dari Stego-PNG dengan fitur <strong>Auto-Switch Mode</strong> cerdas, verifikasi integritas tag GCM, statistik Reed-Solomon, dan ekspor <code>.txt</code>.
+              </p>
+            </div>
+            <button type="button" id="btn-dash-card-decode" class="w-full py-2 px-3 rounded-xl text-xs font-mono font-bold bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-500/35 flex items-center justify-center space-x-1.5 transition-colors cursor-pointer">
+              <span>Buka Decode</span>
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- Card Bitplane -->
+          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/35 flex items-center justify-center text-indigo-300">
+                <i data-lucide="layers" class="w-4 h-4"></i>
+              </div>
+              <h3 class="text-sm font-bold text-white font-mono">3. Inspeksi Bitplane</h3>
+              <p class="text-xs text-slate-400 leading-relaxed">
+                Bongkar gambar menjadi 8 lapis biner (<em>Bit 7 MSB</em> hingga <em>Bit 0 LSB</em>) pada kanal R/G/B/Luminance untuk audit steganalisis visual &amp; zoom detail.
+              </p>
+            </div>
+            <button type="button" id="btn-dash-card-bitplanes" class="w-full py-2 px-3 rounded-xl text-xs font-mono font-bold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/35 flex items-center justify-center space-x-1.5 transition-colors cursor-pointer">
+              <span>Buka Bitplane</span>
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- Card Robustness Lab -->
+          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/35 flex items-center justify-center text-rose-300">
+                <i data-lucide="shield-alert" class="w-4 h-4"></i>
+              </div>
+              <h3 class="text-sm font-bold text-white font-mono">4. Robustness Lab</h3>
+              <p class="text-xs text-slate-400 leading-relaxed">
+                Uji ketahanan pesan terhadap JPEG, noise, blur, dan rotasi lewat mode <strong>Single Target</strong>, <strong>Auto Stress-Test</strong>, atau <strong>Arena Adu Langsung</strong>.
+              </p>
+            </div>
+            <button type="button" id="btn-dash-card-robustness" class="w-full py-2 px-3 rounded-xl text-xs font-mono font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 flex items-center justify-center space-x-1.5 transition-colors cursor-pointer">
+              <span>Buka Robustness Lab</span>
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabel Panduan Cepat Memilih Mode -->
+      <div class="glass-panel rounded-2xl p-5 space-y-3">
+        <div class="flex items-center space-x-2 text-xs font-mono font-bold text-slate-200 uppercase">
+          <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+          <span>Panduan Cepat: Kapan Memilih PRNG-LSB vs Robust DCT+ECC?</span>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70">
+          <table class="w-full text-left font-mono text-[11px]">
+            <thead class="bg-slate-900/90 text-slate-400 text-[10px] uppercase border-b border-slate-800">
+              <tr>
+                <th class="py-2.5 px-3">Kebutuhan / Skenario</th>
+                <th class="py-2.5 px-3">Rekomendasi Mode</th>
+                <th class="py-2.5 px-3">Alasan Teknis</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/70 text-slate-300">
+              <tr>
+                <td class="py-2.5 px-3">Kirim pesan/data panjang via file PNG lossless</td>
+                <td class="py-2.5 px-3 text-cyan-300 font-bold">PRNG-LSB</td>
+                <td class="py-2.5 px-3 text-slate-400">Kapasitas ~3 bit/piksel dengan perubahan warna nyaris nol (PSNR sangat tinggi).</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3">Gambar melewati kompresi JPEG atau filter ringan</td>
+                <td class="py-2.5 px-3 text-emerald-300 font-bold">Robust DCT+QIM+RS</td>
+                <td class="py-2.5 px-3 text-slate-400">Koefisien DCT menengah + Reed-Solomon sanggup memulihkan bit yang rusak akibat kompresi.</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3">Memeriksa apakah sebuah gambar disisipi pesan LSB</td>
+                <td class="py-2.5 px-3 text-indigo-300 font-bold">Inspeksi Bitplane</td>
+                <td class="py-2.5 px-3 text-slate-400">Bitplane 0 (LSB) menampilkan pola noise/struktur yang membedakan area bersih vs tersisipi.</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3">Membuktikan ketahanan metode secara objektif</td>
+                <td class="py-2.5 px-3 text-rose-300 font-bold">Auto Stress-Test / Arena</td>
+                <td class="py-2.5 px-3 text-slate-400">Mengukur BER, koreksi ECC, dan PSNR di berbagai distorsi secara otomatis &amp; adil.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
     <!-- SECTION ENCODE -->
-    <section id="section-encode" class="tab-content space-y-6">
+    <section id="section-encode" class="tab-content hidden space-y-6">
 
       <!-- Panduan Ringkas Alur Encode -->
       <div class="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-cyan-500/20">
@@ -663,7 +996,7 @@
                 <i data-lucide="flame" class="w-4 h-4"></i>
                 <span>Simulator Serangan Citra</span>
               </h2>
-              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/30">14 Jenis Serangan</span>
+              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/30">13 Jenis Serangan</span>
             </div>
 
             <!-- Single Target Controls -->
@@ -800,8 +1133,15 @@
                 <label class="flex items-start space-x-2.5 p-3 rounded-xl border border-slate-700 bg-slate-950/50 cursor-pointer has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-950/25">
                   <input type="radio" name="suite-preset" value="quick" checked class="mt-0.5 text-emerald-500">
                   <div class="text-xs font-mono space-y-0.5">
-                    <span class="font-bold text-slate-100 block">Paket Cepat (6 Serangan Inti)</span>
-                    <span class="text-[10px] text-slate-400 block">JPEG Q=75, JPEG Q=50, Brightness +10, Blur &sigma;=0.6, Noise &sigma;=5, Rotate 5&deg;.</span>
+                    <span class="font-bold text-slate-100 block">Paket Cepat (6 Serangan Terkalibrasi)</span>
+                    <span class="text-[10px] text-slate-400 block">JPEG Q=75, JPEG Q=55, Brightness +10, Blur &sigma;=0.5, Noise &sigma;=4, Rotasi 2&deg;.</span>
+                  </div>
+                </label>
+                <label class="flex items-start space-x-2.5 p-3 rounded-xl border border-slate-700 bg-slate-950/50 cursor-pointer has-[:checked]:border-amber-400 has-[:checked]:bg-amber-950/25">
+                  <input type="radio" name="suite-preset" value="threshold" class="mt-0.5 text-amber-500">
+                  <div class="text-xs font-mono space-y-0.5">
+                    <span class="font-bold text-slate-100 block">Uji Titik Patah (15 Poin Bertingkat)</span>
+                    <span class="text-[10px] text-slate-400 block">3 level (Ringan &rarr; Sedang &rarr; Berat) untuk menemukan di poin serangan mana pesan mulai rusak.</span>
                   </div>
                 </label>
                 <label class="flex items-start space-x-2.5 p-3 rounded-xl border border-slate-700 bg-slate-950/50 cursor-pointer has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/25">
@@ -883,6 +1223,21 @@
               <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center col-span-2 sm:col-span-1" title="Bit Error Rate akhir setelah koreksi Reed-Solomon">
                 <p class="text-[9px] font-mono text-slate-400 uppercase">Post-ECC BER</p>
                 <p id="attack-metric-ber" class="text-sm font-extrabold font-mono text-amber-400 mt-0.5">&mdash;</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="bg-slate-950/70 p-2.5 rounded-xl border border-slate-800 text-center">
+                <p class="text-[9px] font-mono text-slate-400 uppercase">Kerusakan Bit</p>
+                <p id="attack-bit-damage-pct" class="text-xs font-extrabold font-mono text-rose-300 mt-0.5">&mdash;</p>
+              </div>
+              <div class="bg-slate-950/70 p-2.5 rounded-xl border border-slate-800 text-center">
+                <p class="text-[9px] font-mono text-slate-400 uppercase">Rusak Visual (1&minus;SSIM)</p>
+                <p id="attack-visual-damage-pct" class="text-xs font-extrabold font-mono text-amber-300 mt-0.5">&mdash;</p>
+              </div>
+              <div class="bg-slate-950/70 p-2.5 rounded-xl border border-slate-800 text-center">
+                <p class="text-[9px] font-mono text-slate-400 uppercase">Piksel Berubah</p>
+                <p id="attack-pixel-changed-pct" class="text-xs font-extrabold font-mono text-slate-200 mt-0.5">&mdash;</p>
               </div>
             </div>
 
@@ -1022,21 +1377,28 @@
                 </div>
                 <span id="suite-verdict-badge" class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">&mdash;</span>
               </div>
-              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
                 <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800">
                   <span class="text-slate-500 text-[10px] block">Rata-rata PSNR</span>
                   <span id="suite-avg-psnr" class="text-cyan-300 font-bold">&mdash;</span>
                 </div>
                 <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800">
-                  <span class="text-slate-500 text-[10px] block">Rata-rata Pre-ECC BER</span>
+                  <span class="text-slate-500 text-[10px] block">Rata-rata Rusak Bit</span>
                   <span id="suite-avg-ber" class="text-indigo-300 font-bold">&mdash;</span>
                 </div>
-                <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800 col-span-2 sm:col-span-1">
+                <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800">
+                  <span class="text-slate-500 text-[10px] block">Rata-rata Rusak Citra</span>
+                  <span id="suite-avg-damage" class="text-amber-300 font-bold">&mdash;</span>
+                </div>
+                <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800">
                   <span class="text-slate-500 text-[10px] block">Ringkasan Kategori</span>
                   <span id="suite-category-summary" class="text-slate-200 font-semibold">&mdash;</span>
                 </div>
               </div>
             </div>
+
+            <!-- Attack Threshold / Failure Point Summary -->
+            <div id="suite-thresholds-box" class="hidden rounded-2xl p-4 border border-amber-500/30 bg-amber-950/15 text-xs font-mono text-slate-300 space-y-2.5"></div>
 
             <!-- Results Matrix Table -->
             <div id="suite-table-wrap" class="hidden overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70">
@@ -1044,8 +1406,10 @@
                 <thead class="bg-slate-900/90 text-slate-400 text-[10px] uppercase border-b border-slate-800">
                   <tr>
                     <th class="py-2.5 px-3">Kategori &amp; Serangan</th>
+                    <th class="py-2.5 px-3">Poin Serangan</th>
                     <th class="py-2.5 px-3">Status</th>
-                    <th class="py-2.5 px-3">Pre-ECC BER</th>
+                    <th class="py-2.5 px-3">Rusak Bit</th>
+                    <th class="py-2.5 px-3">Rusak Citra</th>
                     <th class="py-2.5 px-3">Koreksi RS-ECC</th>
                     <th class="py-2.5 px-3">PSNR / SSIM</th>
                     <th class="py-2.5 px-3">Catatan</th>

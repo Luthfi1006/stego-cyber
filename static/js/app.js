@@ -15,7 +15,7 @@ const ALLOWED_IMAGE_TYPES = new Set([
 ]);
 
 const state = {
-  activeTab: 'encode',
+  activeTab: 'dashboard',
   labMode: 'single',
   encodeFile: null,
   decodeFile: null,
@@ -127,7 +127,7 @@ function refreshIcons() {
   }
 }
 
-function setInlineAlert(boxId, level, title, message) {
+function setInlineAlert(boxId, level, title, message, action = null) {
   const box = document.getElementById(boxId);
   if (!box) return;
   if (!message) {
@@ -149,15 +149,102 @@ function setInlineAlert(boxId, level, title, message) {
 
   const cls = palette[level] || palette.warning;
   const tCls = titleColor[level] || titleColor.warning;
-  box.className = `rounded-xl p-3 text-xs font-mono border space-y-1 ${cls}`;
+  box.className = `rounded-xl p-3 text-xs font-mono border space-y-1.5 ${cls}`;
   box.innerHTML = `
     <p class="font-bold ${tCls}">${escapeHtml(title)}</p>
     <p class="leading-relaxed opacity-95">${escapeHtml(message)}</p>
   `;
+
+  if (action && typeof action.onClick === 'function' && action.label) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mt-1.5 inline-flex items-center px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/50 transition-colors cursor-pointer';
+    btn.textContent = String(action.label);
+    btn.addEventListener('click', () => {
+      action.onClick(btn);
+    });
+    box.appendChild(btn);
+  }
 }
 
 function clearInlineAlert(boxId) {
   setInlineAlert(boxId, 'info', '', '');
+}
+
+async function downscaleImageFileToSafeLimit(file, maxPixels = 7_500_000) {
+  if (!file || typeof document === 'undefined' || typeof Image === 'undefined') {
+    throw new Error('Browser tidak mendukung resize gambar lokal.');
+  }
+  const objUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Gagal memuat gambar untuk diperkecil.'));
+      el.src = objUrl;
+    });
+    const origW = img.naturalWidth || img.width;
+    const origH = img.naturalHeight || img.height;
+    const totalPx = origW * origH;
+    if (!totalPx || totalPx <= MAX_IMAGE_PIXELS) {
+      return file;
+    }
+    const scale = Math.sqrt(maxPixels / totalPx);
+    const targetW = Math.max(64, Math.floor(origW * scale));
+    const targetH = Math.max(64, Math.floor(origH * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Konteks canvas 2D tidak tersedia di browser.');
+    }
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const toBlobAsync = (mime, quality) => new Promise((resolve) => {
+      canvas.toBlob((blob) => resolve(blob), mime, quality);
+    });
+
+    const baseName = String(file.name || 'cover').replace(/\.[^.]+$/, '');
+    let blob = await toBlobAsync('image/png');
+    let outName = `${baseName}_scaled.png`;
+    let outMime = 'image/png';
+    if (!blob || blob.size > 28 * 1024 * 1024) {
+      blob = await toBlobAsync('image/jpeg', 0.95);
+      outName = `${baseName}_scaled.jpg`;
+      outMime = 'image/jpeg';
+    }
+    if (!blob) {
+      throw new Error('Gagal mengonversi hasil resize ke blob.');
+    }
+    return new File([blob], outName, { type: outMime });
+  } finally {
+    URL.revokeObjectURL(objUrl);
+  }
+}
+
+function showOversizedResizeAlert(boxId, file, width, height, onResized) {
+  const dimsText = (width && height)
+    ? `(${width} x ${height} px = ${((width * height) / 1_000_000).toFixed(2)} MP)`
+    : '(melebihi 8.00 MP)';
+  const msg = `Dimensi gambar terlalu besar ${dimsText}. Batas keamanan server maksimal 8.00 MP (8.000.000 piksel). Anda dapat memperkecil gambar ini 1-klik secara lokal di browser.`;
+  setInlineAlert(boxId, 'error', 'Resolusi Gambar Terlalu Besar (>8 MP)', msg, {
+    label: 'Perkecil Otomatis ke ≤ 8 MP (Lokal)',
+    onClick: async (btn) => {
+      const origLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Memperkecil di browser...';
+      try {
+        const resized = await downscaleImageFileToSafeLimit(file);
+        showToast(`Gambar diperkecil lokal (${formatBytes(resized.size)}) dan siap diproses.`, 'success', 'Resolusi Aman');
+        onResized(resized);
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = origLabel;
+        showToast(err.message || 'Gagal memperkecil gambar di browser.', 'error');
+      }
+    },
+  });
 }
 
 function validateImageFileBeforeRead(file, alertBoxId, contextLabel = 'Gambar') {
@@ -515,6 +602,11 @@ function handleEncodeFile(file) {
   }
 
   state.encodeFile = file;
+  state.imageWidth = 0;
+  state.imageHeight = 0;
+  state.maxCapacity = 0;
+  state.lsbCapacity = 0;
+  state.robustCapacity = 0;
   state.lastCapacityError = '';
   const reader = new FileReader();
   reader.onload = (e) => {
@@ -540,14 +632,14 @@ function handleEncodeFile(file) {
       if (coverView) coverView.src = e.target.result;
 
       if (totalPx > MAX_IMAGE_PIXELS) {
-        const msg = `Dimensi gambar terlalu besar (${img.width} x ${img.height} px = ${(totalPx / 1_000_000).toFixed(2)} MP). Batas keamanan server maksimal 8.00 MP (8.000.000 piksel).`;
-        state.lastCapacityError = msg;
-        setInlineAlert('encode-alert-box', 'error', 'Resolusi Gambar Terlalu Besar (>8 MP)', msg);
-        showToast(msg, 'error', 'Dimensi Melebihi Batas');
+        state.lastCapacityError = `Dimensi gambar terlalu besar (${img.width} x ${img.height} px = ${(totalPx / 1_000_000).toFixed(2)} MP). Batas keamanan server maksimal 8.00 MP.`;
+        updateCapacityUI();
+        showToast(state.lastCapacityError, 'error', 'Dimensi Melebihi Batas');
+        return;
       }
+      updateCapacity();
     };
     img.src = e.target.result;
-    updateCapacity();
   };
   reader.readAsDataURL(file);
 }
@@ -594,7 +686,11 @@ async function updateCapacity() {
     if (state.encodeFile !== file || getEncodeMode() !== mode) return;
     if (!res.ok || data.error) {
       state.lastCapacityError = data.error || 'Gagal menghitung kapasitas gambar.';
-      setInlineAlert('encode-alert-box', 'error', 'Validasi Gambar Gagal', state.lastCapacityError);
+      if (/exceed safety limit|8,000,000 pixels/i.test(state.lastCapacityError)) {
+        showOversizedResizeAlert('encode-alert-box', file, state.imageWidth, state.imageHeight, handleEncodeFile);
+      } else {
+        setInlineAlert('encode-alert-box', 'error', 'Validasi Gambar Gagal', state.lastCapacityError);
+      }
       showToast(state.lastCapacityError, 'error', 'Cek Kapasitas Gagal');
       updateCapacityUI();
       return;
@@ -677,7 +773,15 @@ function updateCapacityUI() {
 
   // Update persistent validation alert for Encode tab
   if (state.lastCapacityError) {
-    setInlineAlert('encode-alert-box', 'error', 'Batas Gambar Terlampaui', state.lastCapacityError);
+    if (
+      state.encodeFile
+      && ((state.imageWidth * state.imageHeight > MAX_IMAGE_PIXELS)
+        || /exceed safety limit|8,000,000 pixels|Dimensi gambar terlalu besar/i.test(state.lastCapacityError))
+    ) {
+      showOversizedResizeAlert('encode-alert-box', state.encodeFile, state.imageWidth, state.imageHeight, handleEncodeFile);
+    } else {
+      setInlineAlert('encode-alert-box', 'error', 'Batas Gambar Terlampaui', state.lastCapacityError);
+    }
     return;
   }
 
@@ -852,6 +956,7 @@ function handleBenchFile(file) {
   state.benchFile = file;
   state.benchRobustCapacity = null;
   state.benchIsUniform = false;
+  state.benchOversized = false;
   const reader = new FileReader();
   reader.onload = (e) => {
     if (state.benchFile !== file) return;
@@ -878,9 +983,17 @@ async function checkBenchCapacity(file) {
     const data = await res.json();
     if (state.benchFile !== file) return;
     if (!res.ok || data.error) {
-      setInlineAlert('attack-alert-box', 'error', 'Cover Arena Tidak Valid', data.error || 'Gambar tidak dapat diproses.');
+      const errMsg = data.error || 'Gambar tidak dapat diproses.';
+      if (/exceed safety limit|8,000,000 pixels/i.test(errMsg)) {
+        state.benchOversized = true;
+        showOversizedResizeAlert('attack-alert-box', file, 0, 0, handleBenchFile);
+      } else {
+        state.benchOversized = false;
+        setInlineAlert('attack-alert-box', 'error', 'Cover Arena Tidak Valid', errMsg);
+      }
       return;
     }
+    state.benchOversized = false;
     state.benchRobustCapacity = data.robust_capacity_bytes ?? data.capacity_bytes ?? 0;
     state.benchIsUniform = Boolean(data.is_uniform_color);
     validateBenchPayloadBudget();
@@ -891,6 +1004,10 @@ async function checkBenchCapacity(file) {
 
 function validateBenchPayloadBudget() {
   if (state.labMode !== 'benchmark' || !state.benchFile) return true;
+  if (state.benchOversized) {
+    showOversizedResizeAlert('attack-alert-box', state.benchFile, 0, 0, handleBenchFile);
+    return false;
+  }
   if (state.benchIsUniform) {
     setInlineAlert(
       'attack-alert-box',
@@ -933,6 +1050,7 @@ function clearBenchFile(e) {
   state.benchFile = null;
   state.benchRobustCapacity = null;
   state.benchIsUniform = false;
+  state.benchOversized = false;
   const promptEl = document.getElementById('bench-dropzone-prompt');
   const previewEl = document.getElementById('bench-dropzone-preview');
   const inputEl = document.getElementById('bench-image-input');
@@ -1112,8 +1230,9 @@ function renderEncodeResult(data) {
   if (stegoView) stegoView.src = stegoUrl;
   if (heatmapView) heatmapView.src = heatmapUrl;
 
-  state.lastStegoFile = base64ToFile(data.stego_image_base64, 'stego_image.png', 'image/png');
-  state.lastStegoMode = data.mode_used || getEncodeMode();
+  const usedMode = data.mode_used || getEncodeMode();
+  state.lastStegoFile = base64ToFile(data.stego_image_base64, `stego_${usedMode}.png`, 'image/png');
+  state.lastStegoMode = usedMode;
   state.lastStegoKey = document.getElementById('encode-key')?.value || '';
   state.lastEncodeMessage = document.getElementById('encode-message')?.value || '';
   state.lastModifiedPixels = data.modified_pixels_count || 0;
@@ -1689,7 +1808,11 @@ async function submitBitplanesFile(file) {
     if (!res.ok || data.error) {
       const errMsg = data.error || 'Dekomposisi bitplane gagal.';
       resetBitplanePlaceholders('Gagal');
-      setInlineAlert('bitplane-alert-box', 'error', 'Gagal Memecah Bitplane', errMsg);
+      if (/exceed safety limit|8,000,000 pixels/i.test(errMsg)) {
+        showOversizedResizeAlert('bitplane-alert-box', file, 0, 0, submitBitplanesFile);
+      } else {
+        setInlineAlert('bitplane-alert-box', 'error', 'Gagal Memecah Bitplane', errMsg);
+      }
       showToast(errMsg, 'error', 'Bitplane Error');
       return;
     }
@@ -1798,9 +1921,12 @@ async function submitAttack() {
       showToast(errMsg, 'error', 'Attack Error');
       return;
     }
+    if (data.pre_attack_valid === false && data.pre_attack_error) {
+      setInlineAlert('attack-alert-box', 'warning', 'Baseline Stego-PNG Bermasalah', data.pre_attack_error);
+    }
     renderAttackResult(data, mode);
     if (data.decode_status === 'fail') {
-      showToast(data.error || 'Pesan tidak dapat dipulihkan setelah serangan ini.', 'warning', 'Pemulihan Gagal');
+      showToast(data.pre_attack_error || data.error || 'Pesan tidak dapat dipulihkan setelah serangan ini.', 'warning', 'Pemulihan Gagal');
     }
   } catch (err) {
     showAttackRequestError(`Kesalahan jaringan: ${err.message}`);
@@ -1837,13 +1963,30 @@ function renderAttackResult(data, mode) {
       ? `${cBer} (${data.channel_bit_errors}/${data.channel_total_bits})`
       : cBer;
   }
+
+  const bitDmgVal = data.bit_damage_pct !== undefined
+    ? Number(data.bit_damage_pct)
+    : (data.channel_total_bits ? Number(data.channel_ber || 0) * 100 : Number(data.ber || 0) * 100);
+  const visualDmgVal = data.image_damage_pct !== undefined
+    ? Number(data.image_damage_pct)
+    : (Number.isFinite(Number(metrics.ssim)) ? Math.max(0, (1 - Number(metrics.ssim)) * 100) : 0);
+  const pxChgVal = data.pixel_changed_pct !== undefined ? Number(data.pixel_changed_pct) : null;
+
+  const bitDmgEl = document.getElementById('attack-bit-damage-pct');
+  const visDmgEl = document.getElementById('attack-visual-damage-pct');
+  const pxChgEl = document.getElementById('attack-pixel-changed-pct');
+  if (bitDmgEl) bitDmgEl.textContent = `${bitDmgVal.toFixed(2)}%`;
+  if (visDmgEl) visDmgEl.textContent = `${visualDmgVal.toFixed(2)}%`;
+  if (pxChgEl) pxChgEl.textContent = pxChgVal !== null ? `${pxChgVal.toFixed(2)}%` : '—';
+
   if (eccEl) {
     const stats = data.ecc_stats || {};
-    eccEl.textContent = data.mode_used === 'robust'
+    const autoNote = data.auto_switched ? ` (Auto-deteksi: ${(data.mode_used || mode).toUpperCase()})` : '';
+    eccEl.textContent = (data.mode_used === 'robust'
       ? (data.ecc_success
         ? `Reed-Solomon: ${stats.corrected || 0} simbol galat berhasil diperbaiki`
         : 'Paritas Reed-Solomon terlampaui')
-      : 'LSB Spasial (tanpa paritas ECC)';
+      : 'LSB Spasial (tanpa paritas ECC)') + autoNote;
   }
 
   const out = document.getElementById('attack-message-output');
@@ -1858,7 +2001,8 @@ function renderAttackResult(data, mode) {
     }
     if (status) {
       const usedMode = data.mode_used || mode;
-      status.textContent = usedMode === 'robust' ? 'ROBUST RECOVERY OK' : 'RECOVERED';
+      const autoBadge = data.auto_switched ? ' (AUTO)' : '';
+      status.textContent = (usedMode === 'robust' ? 'ROBUST RECOVERY OK' : 'RECOVERED') + autoBadge;
       status.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
     }
   } else {
@@ -2031,28 +2175,57 @@ function renderBenchmarkResult(data) {
 // ---------------------------------------------------------------------------
 const STRESS_SUITE_PRESETS = {
   quick: [
-    { category: 'Kompresi', type: 'jpeg', intensity: 75, label: 'JPEG Quality (Q=75)' },
-    { category: 'Kompresi', type: 'jpeg', intensity: 50, label: 'JPEG Quality (Q=50)' },
-    { category: 'Pencahayaan', type: 'brightness', intensity: 10, label: 'Brightness (+10)' },
-    { category: 'Filtering', type: 'gaussian_blur', intensity: 0.6, label: 'Gaussian Blur (σ=0.6)' },
-    { category: 'Derau', type: 'gaussian_noise', intensity: 5, label: 'Gaussian Noise (σ=5)' },
-    { category: 'Geometris', type: 'rotate', intensity: 5, label: 'Rotasi Geometrik (5°)' },
+    { category: 'Kompresi', type: 'jpeg', intensity: 75, pointLabel: 'Q=75', familyName: 'JPEG Quality', label: 'JPEG Quality (Q=75)' },
+    { category: 'Kompresi', type: 'jpeg', intensity: 55, pointLabel: 'Q=55', familyName: 'JPEG Quality', label: 'JPEG Quality (Q=55)' },
+    { category: 'Pencahayaan', type: 'brightness', intensity: 10, pointLabel: '+10', familyName: 'Brightness', label: 'Brightness (+10)' },
+    { category: 'Filtering', type: 'gaussian_blur', intensity: 0.5, pointLabel: 'σ=0.5', familyName: 'Gaussian Blur', label: 'Gaussian Blur (σ=0.5)' },
+    { category: 'Derau', type: 'gaussian_noise', intensity: 4, pointLabel: 'σ=4', familyName: 'Gaussian Noise', label: 'Gaussian Noise (σ=4)' },
+    { category: 'Geometris', type: 'rotate', intensity: 2, pointLabel: '2°', familyName: 'Rotasi', label: 'Rotasi Geometrik (2°)' },
+  ],
+  threshold: [
+    { category: 'Kompresi', type: 'jpeg', intensity: 85, pointLabel: 'Q=85', familyName: 'JPEG Quality', label: 'JPEG Quality (Ringan)' },
+    { category: 'Kompresi', type: 'jpeg', intensity: 60, pointLabel: 'Q=60', familyName: 'JPEG Quality', label: 'JPEG Quality (Sedang)' },
+    { category: 'Kompresi', type: 'jpeg', intensity: 35, pointLabel: 'Q=35', familyName: 'JPEG Quality', label: 'JPEG Quality (Berat)' },
+    { category: 'Filtering', type: 'gaussian_blur', intensity: 0.35, pointLabel: 'σ=0.35', familyName: 'Gaussian Blur', label: 'Gaussian Blur (Ringan)' },
+    { category: 'Filtering', type: 'gaussian_blur', intensity: 0.6, pointLabel: 'σ=0.60', familyName: 'Gaussian Blur', label: 'Gaussian Blur (Sedang)' },
+    { category: 'Filtering', type: 'gaussian_blur', intensity: 0.9, pointLabel: 'σ=0.90', familyName: 'Gaussian Blur', label: 'Gaussian Blur (Berat)' },
+    { category: 'Derau', type: 'gaussian_noise', intensity: 3, pointLabel: 'σ=3', familyName: 'Gaussian Noise', label: 'Gaussian Noise (Ringan)' },
+    { category: 'Derau', type: 'gaussian_noise', intensity: 7, pointLabel: 'σ=7', familyName: 'Gaussian Noise', label: 'Gaussian Noise (Sedang)' },
+    { category: 'Derau', type: 'gaussian_noise', intensity: 12, pointLabel: 'σ=12', familyName: 'Gaussian Noise', label: 'Gaussian Noise (Berat)' },
+    { category: 'Pencahayaan', type: 'contrast', intensity: 1.04, pointLabel: '1.04x', familyName: 'Contrast', label: 'Contrast (Ringan)' },
+    { category: 'Pencahayaan', type: 'contrast', intensity: 1.15, pointLabel: '1.15x', familyName: 'Contrast', label: 'Contrast (Sedang)' },
+    { category: 'Pencahayaan', type: 'contrast', intensity: 1.35, pointLabel: '1.35x', familyName: 'Contrast', label: 'Contrast (Berat)' },
+    { category: 'Filtering', type: 'sharpen', intensity: 0.25, pointLabel: '0.25', familyName: 'Unsharp Sharpen', label: 'Unsharp Sharpen (Ringan)' },
+    { category: 'Filtering', type: 'sharpen', intensity: 0.5, pointLabel: '0.50', familyName: 'Unsharp Sharpen', label: 'Unsharp Sharpen (Sedang)' },
+    { category: 'Filtering', type: 'sharpen', intensity: 0.9, pointLabel: '0.90', familyName: 'Unsharp Sharpen', label: 'Unsharp Sharpen (Berat)' },
   ],
   full: [
-    { category: 'Kompresi', type: 'jpeg', intensity: 75, label: 'JPEG Quality (Q=75)' },
-    { category: 'Kompresi', type: 'jpeg', intensity: 50, label: 'JPEG Quality (Q=50)' },
-    { category: 'Pencahayaan', type: 'brightness', intensity: 15, label: 'Brightness (+15)' },
-    { category: 'Pencahayaan', type: 'contrast', intensity: 1.2, label: 'Contrast (1.20x)' },
-    { category: 'Filtering', type: 'gaussian_blur', intensity: 0.6, label: 'Gaussian Blur (σ=0.6)' },
-    { category: 'Filtering', type: 'median_blur', intensity: 3, label: 'Median Blur (3×3 px)' },
-    { category: 'Filtering', type: 'sharpen', intensity: 1.0, label: 'Unsharp Sharpen (1.0)' },
-    { category: 'Derau', type: 'gaussian_noise', intensity: 5, label: 'Gaussian Noise (σ=5)' },
-    { category: 'Derau', type: 'noise', intensity: 0.02, label: 'Salt & Pepper (2%)' },
-    { category: 'Geometris', type: 'rotate', intensity: 5, label: 'Rotasi Geometrik (5°)' },
-    { category: 'Geometris', type: 'crop', intensity: 0.1, label: 'Cropping Tepi (10%)' },
-    { category: 'Geometris', type: 'resize', intensity: 0.8, label: 'Resize (80% lalu 100%)' },
+    { category: 'Kompresi', type: 'jpeg', intensity: 75, pointLabel: 'Q=75', familyName: 'JPEG Quality', label: 'JPEG Quality (Q=75)' },
+    { category: 'Kompresi', type: 'jpeg', intensity: 55, pointLabel: 'Q=55', familyName: 'JPEG Quality', label: 'JPEG Quality (Q=55)' },
+    { category: 'Pencahayaan', type: 'brightness', intensity: 10, pointLabel: '+10', familyName: 'Brightness', label: 'Brightness (+10)' },
+    { category: 'Pencahayaan', type: 'contrast', intensity: 1.2, pointLabel: '1.20x', familyName: 'Contrast', label: 'Contrast (1.20x)' },
+    { category: 'Filtering', type: 'gaussian_blur', intensity: 0.5, pointLabel: 'σ=0.5', familyName: 'Gaussian Blur', label: 'Gaussian Blur (σ=0.5)' },
+    { category: 'Filtering', type: 'sharpen', intensity: 0.3, pointLabel: '0.30', familyName: 'Unsharp Sharpen', label: 'Unsharp Sharpen (0.30)' },
+    { category: 'Filtering', type: 'median_blur', intensity: 3, pointLabel: '3×3 px', familyName: 'Median Blur', label: 'Median Blur (3×3 px)' },
+    { category: 'Derau', type: 'gaussian_noise', intensity: 5, pointLabel: 'σ=5', familyName: 'Gaussian Noise', label: 'Gaussian Noise (σ=5)' },
+    { category: 'Derau', type: 'speckle', intensity: 0.002, pointLabel: '0.002', familyName: 'Speckle Noise', label: 'Speckle Noise (var=0.002)' },
+    { category: 'Derau', type: 'noise', intensity: 0.002, pointLabel: '0.2%', familyName: 'Salt & Pepper', label: 'Salt & Pepper (0.2%)' },
+    { category: 'Geometris', type: 'resize', intensity: 0.95, pointLabel: '95%', familyName: 'Resize', label: 'Resize (95% lalu 100%)' },
+    { category: 'Geometris', type: 'rotate', intensity: 2, pointLabel: '2°', familyName: 'Rotasi', label: 'Rotasi Geometrik (2°)' },
   ],
 };
+
+const SUITE_ERROR_MAP = {
+  'Reed-Solomon ECC recovery failed (residual byte errors remain).': 'Pemulihan Reed-Solomon gagal (sisa galat melebihi kapasitas paritas).',
+  'Payload header destroyed by attack.': 'Header stego hancur oleh serangan sehingga panjang/lokasi payload tidak terbaca.',
+  'Extracted payload corrupted by attack.': 'Isi payload terkorupsi setelah serangan.',
+  'Payload recovery failed after attack.': 'Ekstraksi payload gagal setelah serangan.',
+};
+
+function formatSuiteErrorNote(errMsg) {
+  if (!errMsg) return 'Payload rusak oleh serangan.';
+  return SUITE_ERROR_MAP[errMsg] || errMsg;
+}
 
 function getSuitePresetKey() {
   const checked = document.querySelector('input[name="suite-preset"]:checked');
@@ -2081,7 +2254,15 @@ function renderStressSuiteRow(item) {
     statusText = 'ERROR';
   }
 
-  const chBer = `${((item.channelBer || 0) * 100).toFixed(2)}%`;
+  const bitDmgStr = `${Number(item.bitDamagePct || 0).toFixed(2)}%`;
+  const bitDetail = item.bitTotal ? ` (${item.bitErrors}/${item.bitTotal})` : '';
+  const visDmgStr = `${Number(item.imageDamagePct || 0).toFixed(2)}%`;
+  const pxVal = item.pixelChangedPct !== null && item.pixelChangedPct !== undefined
+    ? Number(item.pixelChangedPct)
+    : null;
+  const pxDetail = pxVal !== null && Number.isFinite(pxVal)
+    ? `px ${pxVal > 0 && pxVal < 1 ? pxVal.toFixed(2) : pxVal.toFixed(0)}%`
+    : '';
   const psnr = Number.isFinite(item.psnr) ? `${item.psnr} dB` : 'INF dB';
   const ssim = item.ssim !== undefined && item.ssim !== null ? item.ssim : '—';
 
@@ -2092,9 +2273,19 @@ function renderStressSuiteRow(item) {
         <span class="text-slate-200 font-semibold">${escapeHtml(item.label)}</span>
       </td>
       <td class="py-2.5 px-3">
+        <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-cyan-300 font-bold text-[10px]">${escapeHtml(item.pointLabel || String(item.intensity ?? '—'))}</span>
+      </td>
+      <td class="py-2.5 px-3">
         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}">${escapeHtml(statusText)}</span>
       </td>
-      <td class="py-2.5 px-3 text-indigo-300">${escapeHtml(chBer)}</td>
+      <td class="py-2.5 px-3">
+        <span class="text-indigo-300 font-bold block">${escapeHtml(bitDmgStr)}</span>
+        ${bitDetail ? `<span class="text-[9px] text-slate-500 block">${escapeHtml(bitDetail.trim())}</span>` : ''}
+      </td>
+      <td class="py-2.5 px-3">
+        <span class="text-amber-300 font-bold block">${escapeHtml(visDmgStr)}</span>
+        ${pxDetail ? `<span class="text-[9px] text-slate-500 block">${escapeHtml(pxDetail)}</span>` : ''}
+      </td>
       <td class="py-2.5 px-3 text-slate-300">${escapeHtml(item.eccText)}</td>
       <td class="py-2.5 px-3 text-cyan-300">${escapeHtml(psnr)} <span class="text-slate-500">/ ${escapeHtml(String(ssim))}</span></td>
       <td class="py-2.5 px-3 max-w-[200px] truncate ${item.ok ? 'text-emerald-300' : 'text-rose-400'}" title="${escapeHtml(item.note)}">${escapeHtml(item.note)}</td>
@@ -2103,14 +2294,16 @@ function renderStressSuiteRow(item) {
   tbody.innerHTML += rowHtml;
 }
 
-function renderStressSuiteSummary(results, mode, totalPlanned, aborted = false) {
+function renderStressSuiteSummary(results, mode, totalPlanned, aborted = false, autoSwitchedFrom = null) {
   const scorecard = document.getElementById('suite-scorecard');
   const ratioEl = document.getElementById('suite-score-ratio');
   const pctEl = document.getElementById('suite-score-pct');
   const badgeEl = document.getElementById('suite-verdict-badge');
   const avgPsnrEl = document.getElementById('suite-avg-psnr');
   const avgBerEl = document.getElementById('suite-avg-ber');
+  const avgDmgEl = document.getElementById('suite-avg-damage');
   const catSummaryEl = document.getElementById('suite-category-summary');
+  const thresholdsBox = document.getElementById('suite-thresholds-box');
   const explainBox = document.getElementById('suite-explanation-box');
   const modePill = document.getElementById('suite-mode-pill');
 
@@ -2122,7 +2315,8 @@ function renderStressSuiteSummary(results, mode, totalPlanned, aborted = false) 
   if (ratioEl) ratioEl.textContent = `${passed} / ${completed}`;
   if (pctEl) pctEl.textContent = `(${pct}%)`;
   if (modePill) {
-    modePill.textContent = `${mode.toUpperCase()} • ${completed}/${totalPlanned} tes${aborted ? ' (Dihentikan)' : ''}`;
+    const autoText = autoSwitchedFrom ? ` (Auto dari ${autoSwitchedFrom.toUpperCase()})` : '';
+    modePill.textContent = `${mode.toUpperCase()}${autoText} • ${completed}/${totalPlanned} tes${aborted ? ' (Dihentikan)' : ''}`;
   }
 
   let verdictText = 'RAPUH (LOSSLESS ONLY)';
@@ -2143,27 +2337,72 @@ function renderStressSuiteSummary(results, mode, totalPlanned, aborted = false) 
   const avgPsnr = finitePsnrs.length
     ? `${(finitePsnrs.reduce((a, b) => a + b, 0) / finitePsnrs.length).toFixed(1)} dB`
     : '—';
-  const avgBer = completed
-    ? `${((results.reduce((a, r) => a + (r.channelBer || 0), 0) / completed) * 100).toFixed(2)}%`
+  const avgBitDmg = completed
+    ? `${(results.reduce((a, r) => a + Number(r.bitDamagePct || 0), 0) / completed).toFixed(2)}%`
+    : '0.00%';
+  const avgImgDmg = completed
+    ? `${(results.reduce((a, r) => a + Number(r.imageDamagePct || 0), 0) / completed).toFixed(2)}%`
     : '0.00%';
 
   if (avgPsnrEl) avgPsnrEl.textContent = avgPsnr;
-  if (avgBerEl) avgBerEl.textContent = avgBer;
+  if (avgBerEl) avgBerEl.textContent = avgBitDmg;
+  if (avgDmgEl) avgDmgEl.textContent = avgImgDmg;
 
   const byCat = {};
   results.forEach((r) => {
-    if (!byCat[r.category]) byCat[r.category] = { ok: 0, total: 0 };
+    if (!byCat[r.category]) byCat[r.category] = { ok: 0, total: 0, corrected: 0 };
     byCat[r.category].total += 1;
-    if (r.ok) byCat[r.category].ok += 1;
+    if (r.ok) {
+      byCat[r.category].ok += 1;
+      byCat[r.category].corrected += Number(r.corrected || 0);
+    }
   });
   const catChips = Object.entries(byCat).map(([cat, s]) => `${cat} ${s.ok}/${s.total}`);
   if (catSummaryEl) catSummaryEl.textContent = catChips.join(' · ') || '—';
+
+  if (thresholdsBox && completed > 0) {
+    const byFamily = {};
+    results.forEach((r) => {
+      const fam = r.familyName || r.label;
+      if (!byFamily[fam]) byFamily[fam] = [];
+      byFamily[fam].push(r);
+    });
+
+    const thresholdItems = Object.entries(byFamily).map(([fam, items]) => {
+      const okItems = items.filter((it) => it.ok);
+      const failItems = items.filter((it) => !it.ok && !it.transportError);
+      const lastOk = okItems.length ? okItems[okItems.length - 1] : null;
+      const firstFail = failItems.length ? failItems[0] : null;
+
+      let summaryHtml = '';
+      if (lastOk && firstFail) {
+        summaryHtml = `<span class="text-emerald-300">Bertahan s/d poin <strong>${escapeHtml(lastOk.pointLabel)}</strong> (rusak bit ${Number(lastOk.bitDamagePct).toFixed(2)}%)</span> &rarr; <span class="text-rose-300">Mulai rusak di poin <strong>${escapeHtml(firstFail.pointLabel)}</strong> (rusak bit ${Number(firstFail.bitDamagePct).toFixed(2)}%, visual ${Number(firstFail.imageDamagePct).toFixed(2)}%)</span>`;
+      } else if (lastOk && !firstFail) {
+        summaryHtml = `<span class="text-emerald-300">Lolos penuh hingga poin <strong>${escapeHtml(lastOk.pointLabel)}</strong> (rusak bit ${Number(lastOk.bitDamagePct).toFixed(2)}%, visual ${Number(lastOk.imageDamagePct).toFixed(2)}%)</span>`;
+      } else if (firstFail) {
+        summaryHtml = `<span class="text-rose-300">Sudah rusak sejak poin <strong>${escapeHtml(firstFail.pointLabel)}</strong> (rusak bit ${Number(firstFail.bitDamagePct).toFixed(2)}%, visual ${Number(firstFail.imageDamagePct).toFixed(2)}%)</span>`;
+      } else {
+        summaryHtml = `<span class="text-slate-400">Error jaringan / server</span>`;
+      }
+
+      return `<li class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-800/80"><span class="font-bold text-slate-200">${escapeHtml(fam)}</span><span class="text-[11px]">${summaryHtml}</span></li>`;
+    }).join('');
+
+    thresholdsBox.classList.remove('hidden');
+    thresholdsBox.innerHTML = `
+      <p class="font-bold text-amber-300 flex items-center space-x-1.5">
+        <span>Poin Ketahanan &amp; Titik Patah Serangan</span>
+      </p>
+      <ul class="space-y-1.5">${thresholdItems}</ul>
+    `;
+  }
 
   if (explainBox && completed > 0) {
     const survivedCats = Object.entries(byCat).filter(([, s]) => s.ok === s.total).map(([c]) => c);
     const partialCats = Object.entries(byCat).filter(([, s]) => s.ok > 0 && s.ok < s.total).map(([c]) => c);
     const failedCats = Object.entries(byCat).filter(([, s]) => s.ok === 0).map(([c]) => c);
-    const totalCorrected = results.reduce((sum, r) => sum + (r.corrected || 0), 0);
+    const totalCorrected = results.reduce((sum, r) => sum + (r.ok ? Number(r.corrected || 0) : 0), 0);
+    const fullCatRepairs = survivedCats.reduce((sum, c) => sum + Number(byCat[c]?.corrected || 0), 0);
 
     let domainNarrative = '';
     if (mode === 'robust') {
@@ -2174,19 +2413,30 @@ function renderStressSuiteSummary(results, mode, totalPlanned, aborted = false) 
         'Mode <strong class="text-cyan-300">PRNG-LSB Spasial</strong> menyisipkan bit langsung pada bit paling rendah (LSB 2^0) piksel RGB. Metode ini berkapasitas sangat besar, tetapi tidak memiliki koreksi galat (ECC) sehingga perubahan piksel sekecil ±1 langsung membalikkan bit pesan.';
     }
 
+    const autoSwitchNote = autoSwitchedFrom
+      ? `<p class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5">Catatan: Pilihan radio sebelumnya adalah <strong>${escapeHtml(autoSwitchedFrom.toUpperCase())}</strong>, namun sistem otomatis mendeteksi Stego-PNG ini berformat <strong>${escapeHtml(mode.toUpperCase())}</strong> agar hasil uji akurat.</p>`
+      : '';
+
     const survivalLine = survivedCats.length
-      ? `<li><strong class="text-emerald-300">Kategori Lolos Penuh:</strong> ${escapeHtml(survivedCats.join(', '))}${totalCorrected > 0 ? ` (${totalCorrected} simbol galat berhasil dipulihkan otomatis oleh Reed-Solomon)` : ''}.</li>`
+      ? `<li><strong class="text-emerald-300">Kategori Lolos Penuh:</strong> ${escapeHtml(survivedCats.join(', '))}${fullCatRepairs > 0 ? ` (${fullCatRepairs} simbol galat dipulihkan oleh Reed-Solomon)` : ''}.</li>`
       : '';
     const partialLine = partialCats.length
-      ? `<li><strong class="text-amber-300">Kategori Lolos Sebagian:</strong> ${escapeHtml(partialCats.join(', '))} — pesan bertahan pada distorsi ringan, namun rusak saat intensitas melampaui toleransi.</li>`
+      ? `<li><strong class="text-amber-300">Kategori Lolos Sebagian:</strong> ${escapeHtml(partialCats.join(', '))} — pesan bertahan pada poin serangan ringan, namun rusak saat intensitas melewati titik patah.</li>`
       : '';
+    const eccTotalLine = mode === 'robust' && totalCorrected > 0
+      ? `<li><strong class="text-violet-300">Pemulihan Reed-Solomon:</strong> Total ${totalCorrected} simbol galat berhasil dikoreksi otomatis pada skenario yang selamat.</li>`
+      : '';
+    let robustFailHint = 'Intensitas serangan melampaui kapasitas koreksi Reed-Solomon.';
+    if (mode === 'robust' && failedCats.includes('Geometris')) {
+      robustFailHint = 'Serangan geometris (Rotasi/Crop/Resize) menggeser koordinat piksel sehingga grid blok DCT 8×8 mengalami desinkronisasi.';
+    } else if (mode === 'robust' && failedCats.includes('Pencahayaan')) {
+      robustFailHint = 'Penskalakan kontras mengalikan amplitudo koefisien DCT melampaui batas toleransi QIM (Δ/4 = ±12.5), atau geseran kecerahan menekan area putih/hitam mentok (255/0) sehingga terjadi clipping ulang.';
+    }
     const failedLine = failedCats.length
       ? `<li><strong class="text-rose-300">Kategori Gagal:</strong> ${escapeHtml(failedCats.join(', '))}. ${
-        mode === 'robust' && failedCats.includes('Geometris')
-          ? 'Serangan geometris (Rotasi/Crop/Resize) menggeser koordinat piksel sehingga grid blok DCT 8×8 mengalami desinkronisasi.'
-          : mode === 'lsb'
-            ? 'Distorsi piksel menghancurkan bit LSB sehingga header CRC-8 atau autentikasi AES-256-GCM gagal. Gunakan Mode Robust jika gambar akan melewati kompresi/filter.'
-            : 'Intensitas serangan melampaui kapasitas koreksi Reed-Solomon.'
+        mode === 'lsb'
+          ? 'Distorsi piksel (termasuk clipping piksel mentok 0/255 saat geser kecerahan) menghancurkan bit LSB sehingga header CRC-8 atau autentikasi AES-256-GCM gagal. Gunakan Mode Robust jika gambar akan melewati kompresi/filter.'
+          : robustFailHint
       }</li>`
       : '';
 
@@ -2195,10 +2445,12 @@ function renderStressSuiteSummary(results, mode, totalPlanned, aborted = false) 
       <p class="font-bold text-cyan-300 flex items-center space-x-1.5">
         <span>Analisis Otomatis Ketahanan Pesan (${escapeHtml(verdictText)})</span>
       </p>
+      ${autoSwitchNote}
       <p>${domainNarrative}</p>
       <ul class="list-disc pl-5 space-y-1 text-[11px] text-slate-300">
         ${survivalLine}
         ${partialLine}
+        ${eccTotalLine}
         ${failedLine}
       </ul>
     `;
@@ -2215,7 +2467,9 @@ async function submitStressSuite() {
   }
 
   const modeEl = document.querySelector('input[name="attack-mode"]:checked');
-  const mode = modeEl && (modeEl.value === 'lsb' || modeEl.value === 'robust') ? modeEl.value : 'lsb';
+  const selectedMode = modeEl && (modeEl.value === 'lsb' || modeEl.value === 'robust') ? modeEl.value : 'lsb';
+  let effectiveMode = selectedMode;
+  let autoSwitchedFrom = null;
   const key = document.getElementById('attack-key')?.value || '';
   const presetKey = getSuitePresetKey();
   const tests = STRESS_SUITE_PRESETS[presetKey] || STRESS_SUITE_PRESETS.quick;
@@ -2232,6 +2486,7 @@ async function submitStressSuite() {
   const progressPct = document.getElementById('suite-progress-pct');
   const progressBar = document.getElementById('suite-progress-bar');
   const scorecard = document.getElementById('suite-scorecard');
+  const thresholdsBox = document.getElementById('suite-thresholds-box');
   const tableWrap = document.getElementById('suite-table-wrap');
   const tbody = document.getElementById('suite-results-body');
   const explainBox = document.getElementById('suite-explanation-box');
@@ -2241,6 +2496,10 @@ async function submitStressSuite() {
   if (placeholder) placeholder.classList.add('hidden');
   if (progressWrap) progressWrap.classList.remove('hidden');
   if (scorecard) scorecard.classList.add('hidden');
+  if (thresholdsBox) {
+    thresholdsBox.classList.add('hidden');
+    thresholdsBox.innerHTML = '';
+  }
   if (tableWrap) tableWrap.classList.remove('hidden');
   if (tbody) tbody.innerHTML = '';
   if (explainBox) {
@@ -2251,6 +2510,7 @@ async function submitStressSuite() {
   if (stopBtn) stopBtn.classList.remove('hidden');
 
   let aborted = false;
+  let baselineInvalid = false;
   for (let i = 0; i < tests.length; i++) {
     if (!state.suiteRunning) {
       aborted = true;
@@ -2266,7 +2526,7 @@ async function submitStressSuite() {
     form.append('image', state.attackFile);
     form.append('attack_type', t.type);
     form.append('intensity', t.intensity);
-    form.append('mode', mode);
+    form.append('mode', effectiveMode);
     form.append('key', key);
 
     let item;
@@ -2277,10 +2537,18 @@ async function submitStressSuite() {
       if (!res.ok) {
         item = {
           category: t.category,
+          familyName: t.familyName || t.label,
+          pointLabel: t.pointLabel || String(t.intensity),
+          intensity: t.intensity,
           label: t.label,
           ok: false,
           transportError: true,
           channelBer: 0,
+          bitDamagePct: 0,
+          imageDamagePct: 0,
+          pixelChangedPct: null,
+          bitErrors: 0,
+          bitTotal: 0,
           psnr: NaN,
           ssim: '—',
           corrected: 0,
@@ -2288,24 +2556,55 @@ async function submitStressSuite() {
           note: data.error || `HTTP ${res.status}`,
         };
       } else {
+        if (i === 0 && data.pre_attack_valid === false) {
+          baselineInvalid = true;
+          const baseErr = data.pre_attack_error || data.error || 'Stego-PNG tidak dapat didekode sebelum serangan dijalankan.';
+          setInlineAlert('attack-alert-box', 'error', 'Baseline Stego-PNG Tidak Siap Diuji', baseErr);
+          showToast(baseErr, 'error', 'Uji Dihentikan');
+          if (tableWrap) tableWrap.classList.add('hidden');
+          if (placeholder) placeholder.classList.remove('hidden');
+          if (progressWrap) progressWrap.classList.add('hidden');
+          break;
+        }
+        if (data.mode_used && (data.mode_used === 'lsb' || data.mode_used === 'robust')) {
+          if (data.auto_switched && !autoSwitchedFrom) {
+            autoSwitchedFrom = selectedMode;
+          }
+          effectiveMode = data.mode_used;
+        }
         const ok = data.decode_status === 'success' && Boolean(data.recovered_message);
         const stats = data.ecc_stats || {};
         const corrected = Number(stats.corrected || 0);
-        const eccText = mode === 'robust'
+        const eccText = effectiveMode === 'robust'
           ? (data.ecc_success ? `${corrected} simbol diperbaiki` : 'Paritas terlampaui')
           : 'Tanpa ECC';
         const metrics = data.attack_metrics || {};
+        const channelBer = Number(data.channel_ber || 0);
+        const bitDamagePct = data.bit_damage_pct !== undefined
+          ? Number(data.bit_damage_pct)
+          : (data.channel_total_bits ? channelBer * 100 : Number(data.ber || 0) * 100);
+        const imageDamagePct = data.image_damage_pct !== undefined
+          ? Number(data.image_damage_pct)
+          : (Number.isFinite(Number(metrics.ssim)) ? Math.max(0, (1 - Number(metrics.ssim)) * 100) : 0);
         item = {
           category: t.category,
+          familyName: t.familyName || t.label,
+          pointLabel: t.pointLabel || String(t.intensity),
+          intensity: t.intensity,
           label: t.label,
           ok,
           transportError: false,
-          channelBer: Number(data.channel_ber || 0),
+          channelBer,
+          bitDamagePct,
+          imageDamagePct,
+          pixelChangedPct: data.pixel_changed_pct !== undefined ? Number(data.pixel_changed_pct) : null,
+          bitErrors: Number(data.channel_bit_errors || 0),
+          bitTotal: Number(data.channel_total_bits || 0),
           psnr: Number(metrics.psnr),
           ssim: metrics.ssim,
           corrected,
           eccText,
-          note: ok ? `Pulih: "${data.recovered_message}"` : (data.error || 'Payload rusak oleh serangan'),
+          note: ok ? `Pulih: "${data.recovered_message}"` : formatSuiteErrorNote(data.error),
         };
       }
     } catch (err) {
@@ -2315,10 +2614,18 @@ async function submitStressSuite() {
       }
       item = {
         category: t.category,
+        familyName: t.familyName || t.label,
+        pointLabel: t.pointLabel || String(t.intensity),
+        intensity: t.intensity,
         label: t.label,
         ok: false,
         transportError: true,
         channelBer: 0,
+        bitDamagePct: 0,
+        imageDamagePct: 0,
+        pixelChangedPct: null,
+        bitErrors: 0,
+        bitTotal: 0,
         psnr: NaN,
         ssim: '—',
         corrected: 0,
@@ -2329,13 +2636,17 @@ async function submitStressSuite() {
 
     state.suiteResults.push(item);
     renderStressSuiteRow(item);
-    renderStressSuiteSummary(state.suiteResults, mode, tests.length, false);
+    renderStressSuiteSummary(state.suiteResults, effectiveMode, tests.length, false, autoSwitchedFrom);
   }
 
   state.suiteRunning = false;
   state.suiteAbortController = null;
   if (runBtn) runBtn.disabled = false;
   if (stopBtn) stopBtn.classList.add('hidden');
+
+  if (baselineInvalid) {
+    return;
+  }
 
   const finalDone = state.suiteResults.length;
   const finalPct = tests.length ? Math.round((finalDone / tests.length) * 100) : 100;
@@ -2347,7 +2658,7 @@ async function submitStressSuite() {
   if (progressPct) progressPct.textContent = `${finalPct}%`;
   if (progressBar) progressBar.style.width = `${finalPct}%`;
 
-  renderStressSuiteSummary(state.suiteResults, mode, tests.length, aborted);
+  renderStressSuiteSummary(state.suiteResults, effectiveMode, tests.length, aborted, autoSwitchedFrom);
   if (!aborted && finalDone > 0) {
     const passed = state.suiteResults.filter((r) => r.ok).length;
     showToast(
@@ -2363,11 +2674,28 @@ async function submitStressSuite() {
 // ---------------------------------------------------------------------------
 function bindEvents() {
   const brandBtn = document.getElementById('brand-logo-btn');
-  if (brandBtn) brandBtn.addEventListener('click', () => switchTab('encode'));
+  if (brandBtn) brandBtn.addEventListener('click', () => switchTab('dashboard'));
 
-  ['encode', 'decode', 'bitplanes', 'robustness'].forEach((tab) => {
+  ['dashboard', 'encode', 'decode', 'bitplanes', 'robustness'].forEach((tab) => {
     const btn = document.getElementById(`tab-btn-${tab}`);
     if (btn) btn.addEventListener('click', () => switchTab(tab));
+  });
+
+  const dashNavMap = [
+    ['btn-dash-go-encode', () => switchTab('encode')],
+    ['btn-dash-go-decode', () => switchTab('decode')],
+    ['btn-dash-go-suite', () => {
+      switchTab('robustness');
+      switchLabMode('suite');
+    }],
+    ['btn-dash-card-encode', () => switchTab('encode')],
+    ['btn-dash-card-decode', () => switchTab('decode')],
+    ['btn-dash-card-bitplanes', () => switchTab('bitplanes')],
+    ['btn-dash-card-robustness', () => switchTab('robustness')],
+  ];
+  dashNavMap.forEach(([id, handler]) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', handler);
   });
 
   setupDropzone('encode-dropzone', 'encode-image-input', handleEncodeFile);
@@ -2503,6 +2831,8 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     state,
     escapeHtml,
+    setInlineAlert,
+    showOversizedResizeAlert,
     estimatePasswordEntropyBits,
     updateKeyStrengthUI,
     updateCapacityUI,
@@ -2515,6 +2845,7 @@ if (typeof module !== 'undefined' && module.exports) {
     submitAttack,
     submitStressSuite,
     stopStressSuite,
+    STRESS_SUITE_PRESETS,
     submitBitplanesFile,
     switchTab,
     switchLabMode,

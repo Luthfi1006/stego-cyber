@@ -531,11 +531,14 @@ app.updateCapacityUI();
 app.state.encodeFile = null;
 app.state.isUniformColor = false;
 // 5. Test initApp, switchTab, switchLabMode, renderEncodeResult, renderBitplanes, renderAttackResult & renderBenchmarkResult
+assert.strictEqual(app.state.activeTab, 'dashboard');
 app.initApp();
 app.switchTab('robustness');
 app.switchLabMode('benchmark');
 assert.strictEqual(app.state.activeTab, 'robustness');
 assert.strictEqual(app.state.labMode, 'benchmark');
+app.switchTab('dashboard');
+assert.strictEqual(app.state.activeTab, 'dashboard');
 
 app.renderEncodeResult({
   stego_image_base64: 'AAAA',
@@ -686,9 +689,13 @@ assert(document.getElementById('bench-verdict-banner').textContent.includes('WIN
         decode_status: isFail ? 'fail' : 'success',
         error: isFail ? 'Payload header destroyed by <img src=x onerror=alert(1)>' : '',
         mode_used: 'robust',
+        auto_switched: suiteCallIdx === 1,
         ecc_stats: { corrected: isFail ? 0 : 2, success: !isFail },
         ecc_success: !isFail,
         channel_ber: isFail ? 0.48 : 0.02,
+        bit_damage_pct: isFail ? 48.0 : 2.0,
+        image_damage_pct: isFail ? 39.0 : 4.0,
+        pixel_changed_pct: isFail ? 0.39 : 81.5,
       })
     };
   };
@@ -698,12 +705,64 @@ assert(document.getElementById('bench-verdict-banner').textContent.includes('WIN
   assert.strictEqual(document.getElementById('suite-score-ratio').textContent, '5 / 6');
   assert.strictEqual(document.getElementById('suite-score-pct').textContent, '(83%)');
   assert.strictEqual(document.getElementById('suite-verdict-badge').textContent, 'SANGAT TANGGUH');
+  assert(document.getElementById('suite-avg-damage').textContent.includes('%'));
   const suiteTbodyHtml = document.getElementById('suite-results-body').innerHTML;
   assert(!suiteTbodyHtml.includes('<script>alert(1)</script>'), 'XSS in suite recovered message must be escaped');
   assert(!suiteTbodyHtml.includes('<img src=x onerror=alert(1)>'), 'XSS in suite error must be escaped');
   assert(suiteTbodyHtml.includes('SELAMAT'));
   assert(suiteTbodyHtml.includes('HANCUR'));
+  assert(suiteTbodyHtml.includes('Q=75'), 'Attack point badge must appear in suite table');
+  assert(suiteTbodyHtml.includes('48.00%'), 'Bit damage percentage must appear in suite table');
+  assert(suiteTbodyHtml.includes('39.00%'), 'Visual damage percentage must appear in suite table');
+  assert(suiteTbodyHtml.includes('px 0.39%'), 'Sub-1% pixel change must retain 2 decimal places instead of px 0%');
+  assert(document.getElementById('suite-thresholds-box').innerHTML.includes('Poin Ketahanan'));
+  assert(document.getElementById('suite-thresholds-box').innerHTML.includes('Q=55'));
   assert(document.getElementById('suite-explanation-box').innerHTML.includes('Analisis Otomatis Ketahanan Pesan'));
+  assert.strictEqual(app.STRESS_SUITE_PRESETS.threshold.length, 15, 'Threshold preset must test 15 progressive attack points');
+  const fullBrightness = app.STRESS_SUITE_PRESETS.full.find((t) => t.type === 'brightness');
+  assert(fullBrightness && fullBrightness.intensity % 2 === 0, 'Full preset brightness must stay even for LSB parity');
+
+  // 8. Auto Stress-Test stops immediately if baseline Stego-PNG is unreadable (e.g. missing Stego-Key)
+  let baselineCalls = 0;
+  global.fetch = async () => {
+    baselineCalls += 1;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        attacked_image_base64: 'AAAA',
+        attack_metrics: { mse: 0, psnr: 40, ssim: 0.99 },
+        pre_attack_valid: false,
+        pre_attack_status: 'missing_key',
+        pre_attack_error: 'Stego-PNG terenkripsi, isi Stego-Key terlebih dahulu.',
+        decode_status: 'fail',
+        error: 'Encrypted payload requires Stego-Key to verify recovery.',
+      })
+    };
+  };
+  await app.submitStressSuite();
+  assert.strictEqual(baselineCalls, 1, 'Suite must stop on first call when baseline Stego-PNG is invalid');
+  assert(!document.getElementById('attack-alert-box').classList.contains('hidden'), 'Baseline error alert must be visible');
+
+  // 9. Oversized (>8 MP) inline alert attaches a CSP-safe action button without inline handlers
+  //    AND updateCapacityUI() preserves that button instead of wiping it out.
+  let appendedBtn = null;
+  const encodeBox = document.getElementById('encode-alert-box');
+  const origAppend = encodeBox.appendChild;
+  encodeBox.appendChild = (el) => { appendedBtn = el; };
+  app.state.encodeFile = { name: 'big.jpg', size: 12000000 };
+  app.state.imageWidth = 6240;
+  app.state.imageHeight = 3512;
+  app.state.lastCapacityError = 'Dimensi gambar terlalu besar (6240 x 3512 px = 21.91 MP).';
+  app.updateCapacityUI();
+  encodeBox.appendChild = origAppend;
+  app.state.encodeFile = null;
+  app.state.imageWidth = 0;
+  app.state.imageHeight = 0;
+  app.state.lastCapacityError = '';
+  assert(encodeBox.innerHTML.includes('21.91 MP'), 'Oversized alert must display computed megapixels');
+  assert(!encodeBox.innerHTML.includes('onclick='), 'Inline alert must never emit inline onclick handlers');
+  assert(appendedBtn && appendedBtn.textContent.includes('Perkecil Otomatis'), 'Resize button must be preserved by updateCapacityUI');
 
   console.log('NODE_FRONTEND_TESTS_OK');
 })().catch((err) => {
