@@ -79,7 +79,7 @@
           </div>
           <span class="text-[11px] text-slate-400 font-mono tracking-tight flex items-center space-x-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>100% Lokal &bull; AES-256-GCM &bull; PRNG-LSB &bull; DCT+QIM+RS</span>
+            <span>Enkripsi AES-256-GCM &bull; PRNG-LSB &bull; DCT+QIM+RS</span>
           </span>
         </div>
       </button>
@@ -120,14 +120,14 @@
           <div class="lg:col-span-8 space-y-4">
             <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-[11px] font-mono font-bold text-cyan-300">
               <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>PLATFORM STEGANOGRAFI BERBASIS WEB &bull; 100% LOKAL OFFLINE</span>
+              <span>LABORATORIUM STEGANOGRAFI &amp; KEAMANAN GAMBAR DIGITAL</span>
             </div>
             <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
               Sembunyikan Pesan Rahasia di Balik Piksel,
               <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400">Audit &amp; Uji Ketahanannya.</span>
             </h1>
             <p class="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
-              <strong class="text-white">StegoLab v4.0 PRO</strong> adalah laboratorium steganografi citra digital berbasis web yang berjalan sepenuhnya di komputer lokal Anda (<span class="font-mono text-cyan-300">localhost</span>). Aplikasi ini memadukan penyisipan bit pada domain spasial maupun frekuensi dengan enkripsi <span class="font-mono text-emerald-300">AES-256-GCM</span>, visualisasi <em>bitplane</em> forensik, serta simulasi 14 jenis serangan citra.
+              <strong class="text-white">StegoLab v4.0 PRO</strong> adalah aplikasi web interaktif untuk menyembunyikan pesan rahasia di dalam gambar, mengunci isinya dengan enkripsi <span class="font-mono text-emerald-300">AES-256-GCM</span>, melihat lapisan bit penyusun warna (<em>bitplane</em>), serta menguji seberapa kuat pesan bertahan saat gambar diganggu (kompresi JPEG, blur, ubah cahaya, hingga dipotong).
             </p>
             <div class="flex flex-wrap gap-3 pt-1">
               <button type="button" id="btn-dash-go-encode" class="cyber-btn-primary text-slate-950 font-black py-2.5 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-lg flex items-center space-x-2 cursor-pointer">
@@ -149,24 +149,24 @@
           <!-- Highlight Telemetry Cards -->
           <div class="lg:col-span-4 grid grid-cols-2 gap-3 font-mono">
             <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
-              <span class="text-[10px] text-slate-400 uppercase">Enkripsi Payload</span>
+              <span class="text-[10px] text-slate-400 uppercase">Pengaman Pesan</span>
               <p class="text-sm font-black text-cyan-300">AES-256-GCM</p>
-              <p class="text-[10px] text-slate-400">PBKDF2 600k iterasi + AAD</p>
+              <p class="text-[10px] text-slate-400">Password diperkuat 600rb&times;</p>
             </div>
             <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
               <span class="text-[10px] text-slate-400 uppercase">Metode Stego</span>
-              <p class="text-sm font-black text-emerald-300">2 Domain</p>
-              <p class="text-[10px] text-slate-400">PRNG-LSB &amp; DCT+QIM+RS</p>
+              <p class="text-sm font-black text-emerald-300">2 Mode</p>
+              <p class="text-[10px] text-slate-400">LSB (Muat Banyak) &amp; Robust</p>
             </div>
             <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
               <span class="text-[10px] text-slate-400 uppercase">Robustness Lab</span>
-              <p class="text-sm font-black text-rose-300">14 Serangan</p>
-              <p class="text-[10px] text-slate-400">Tunggal, Otomatis, Duel</p>
+              <p class="text-sm font-black text-rose-300">13 Serangan</p>
+              <p class="text-[10px] text-slate-400">Tunggal, Otomatis, Adu Duel</p>
             </div>
             <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
-              <span class="text-[10px] text-slate-400 uppercase">Privasi Data</span>
-              <p class="text-sm font-black text-indigo-300">100% Offline</p>
-              <p class="text-[10px] text-slate-400">Zero Cloud &bull; CSP Ketat</p>
+              <span class="text-[10px] text-slate-400 uppercase">Privasi Proses</span>
+              <p class="text-sm font-black text-indigo-300">Zero Storage</p>
+              <p class="text-[10px] text-slate-400">Diproses di RAM &bull; Tanpa Simpan</p>
             </div>
           </div>
         </div>
@@ -184,30 +184,30 @@
           </div>
 
           <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            <strong class="text-white">Steganografi</strong> (dari bahasa Yunani <em>steganos</em> = tersembunyi dan <em>graphein</em> = menulis) adalah teknik menyembunyikan data rahasia di dalam media digital biasa&mdash;seperti gambar (<strong class="text-cyan-300">Cover Image</strong>)&mdash;sehingga keberadaan pesan tidak disadari oleh mata manusia maupun pengamat biasa.
+            <strong class="text-white">Steganografi</strong> adalah seni menyembunyikan pesan rahasia di dalam media biasa&mdash;seperti foto atau gambar (<strong class="text-cyan-300">Cover Image</strong>)&mdash;sehingga orang lain hanya melihat foto biasa tanpa curiga ada pesan tersembunyi di dalamnya.
           </p>
 
           <!-- 4-Step Pipeline -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 font-mono">
             <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1">
-              <span class="text-[10px] text-cyan-400 font-bold">1. MEDIA PEMBAWA</span>
+              <span class="text-[10px] text-cyan-400 font-bold">1. GAMBAR WADAH</span>
               <p class="text-[11px] text-slate-200 font-semibold">Cover Image</p>
-              <p class="text-[10px] text-slate-400 leading-snug">Foto PNG/JPG/WebP sebagai wadah penyamaran pesan.</p>
+              <p class="text-[10px] text-slate-400 leading-snug">Foto PNG/JPG/WebP sebagai tempat menyembunyikan pesan.</p>
             </div>
             <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1">
-              <span class="text-[10px] text-indigo-400 font-bold">2. ENKRIPSI</span>
+              <span class="text-[10px] text-indigo-400 font-bold">2. KUNCI PESAN</span>
               <p class="text-[11px] text-slate-200 font-semibold">AES-256-GCM</p>
-              <p class="text-[10px] text-slate-400 leading-snug">Pesan dikompresi &amp; dikunci kata sandi sebelum disisipkan.</p>
+              <p class="text-[10px] text-slate-400 leading-snug">Pesan diringkas &amp; dikunci password agar isinya tidak terbaca.</p>
             </div>
             <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1">
               <span class="text-[10px] text-emerald-400 font-bold">3. PENYISIPAN</span>
               <p class="text-[11px] text-slate-200 font-semibold">LSB / DCT+ECC</p>
-              <p class="text-[10px] text-slate-400 leading-snug">Bit pesan ditanam ke piksel acak atau koefisien frekuensi.</p>
+              <p class="text-[10px] text-slate-400 leading-snug">Bit pesan ditanam ke titik warna (piksel) atau pola frekuensi gambar.</p>
             </div>
             <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1">
-              <span class="text-[10px] text-amber-400 font-bold">4. KELUARAN</span>
+              <span class="text-[10px] text-amber-400 font-bold">4. GAMBAR HASIL</span>
               <p class="text-[11px] text-slate-200 font-semibold">Stego-PNG</p>
-              <p class="text-[10px] text-slate-400 leading-snug">Tampak identik secara visual, disimpan lossless PNG.</p>
+              <p class="text-[10px] text-slate-400 leading-snug">Tampak sama persis di mata, disimpan utuh sebagai PNG tanpa kompresi.</p>
             </div>
           </div>
         </div>
@@ -239,7 +239,7 @@
                 <span class="text-[10px] text-cyan-400">Keberadaan Tersembunyi</span>
               </div>
               <p class="text-[11px] text-slate-400 leading-relaxed">
-                Menyamarkan pesan di dalam foto normal. Namun jika pola bit terdeteksi oleh steganalisis, teks mentah bisa langsung terbaca.
+                Menyamarkan pesan di dalam foto normal. Namun jika pola bitnya terdeteksi alat analisis (steganalisis), isi teksnya bisa langsung terbaca.
               </p>
             </div>
 
@@ -269,40 +269,40 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div class="bg-slate-950/80 border border-cyan-500/30 rounded-2xl p-4 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-mono font-bold text-cyan-300">1. Mode PRNG-LSB (Domain Spasial)</span>
+              <span class="text-xs font-mono font-bold text-cyan-300">1. Mode PRNG-LSB (Ubah Titik Piksel)</span>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300">Kapasitas Besar</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              Mengubah bit paling rendah (<em>Least Significant Bit</em>, $2^0$) pada kanal R, G, B piksel yang dipilih secara acak dengan generator PRNG deterministik. Perubahan intensitas maksimal hanya &plusmn;1 dari 255 sehingga nyaris tak terlihat mata (PSNR &gt; 50 dB).
+              Mengganti bit paling kecil (<em>Least Significant Bit</em>) pada warna merah, hijau, dan biru secara acak terarah. Perubahan warna maksimal hanya &plusmn;1 angka dari 255 sehingga mustahil terlihat mata (skor kualitas <strong>PSNR &gt; 50 dB</strong>).
             </p>
             <p class="text-[11px] font-mono text-slate-400 border-t border-slate-800 pt-2">
-              <strong class="text-cyan-300">Cocok untuk:</strong> Teks panjang / file rahasia yang dikirim lewat saluran lossless (PNG, ZIP, USB).
+              <strong class="text-cyan-300">Cocok untuk:</strong> Pesan panjang yang dikirim lewat file PNG utuh (tanpa kompresi ulang seperti JPG/WhatsApp).
             </p>
           </div>
 
           <div class="bg-slate-950/80 border border-emerald-500/30 rounded-2xl p-4 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-mono font-bold text-emerald-300">2. Mode Robust DCT+QIM+RS</span>
+              <span class="text-xs font-mono font-bold text-emerald-300">2. Mode Robust DCT+QIM+RS (Tahan Rusak)</span>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Tahan Serangan</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              Mengonversi gambar ke kanal luminansi (Y), memecah menjadi blok 8&times;8, lalu menanam bit pada koefisien frekuensi menengah DCT menggunakan <em>Quantization Index Modulation</em> (&Delta;=50). Header diulang 7&times; dan dilindungi paritas <strong>Reed-Solomon (NSYM=50)</strong>.
+              Menanam bit pesan ke pola frekuensi menengah tiap kotak 8&times;8 piksel (metode <em>DCT + QIM</em>), mengulang info pembuka 7&times;, dan menambahkan data cadangan anti-rusak (<strong>Reed-Solomon</strong>) yang bisa memperbaiki byte rusak secara otomatis.
             </p>
             <p class="text-[11px] font-mono text-slate-400 border-t border-slate-800 pt-2">
-              <strong class="text-emerald-300">Cocok untuk:</strong> Gambar yang rentan terkompresi JPEG, penyesuaian cahaya, atau noise ringan.
+              <strong class="text-emerald-300">Cocok untuk:</strong> Gambar yang berisiko terkompresi JPEG, diubah kecerahan, atau terkena bintik derau (<em>noise</em>) ringan.
             </p>
           </div>
 
           <div class="bg-slate-950/80 border border-violet-500/30 rounded-2xl p-4 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-mono font-bold text-violet-300">3. Keamanan Web &amp; Validasi Ketat</span>
-              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-violet-500/15 text-violet-300">Local Hardened</span>
+              <span class="text-xs font-mono font-bold text-violet-300">3. Keamanan Web &amp; Privasi Tanpa Simpan</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-violet-500/15 text-violet-300">Zero Storage</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              Berjalan 100% di CPU lokal tanpa unggah ke internet. Dilengkapi validasi <em>magic-byte</em> gambar, batas aman 32 MB / 8 MP, proteksi <em>zip-bomb</em>, anti-CSRF cross-origin, sanitasi anti-XSS, serta kebijakan <em>Content-Security-Policy</em> ketat.
+              Seluruh file diproses sementara di memori tanpa disimpan ke database maupun disk. Dilengkapi pemeriksaan keaslian file gambar (<em>magic-byte</em>), batas aman 32 MB / 8 MP, proteksi <em>zip-bomb</em>, anti-CSRF, anti-XSS, serta kebijakan keamanan browser ketat (<em>CSP</em>).
             </p>
             <p class="text-[11px] font-mono text-slate-400 border-t border-slate-800 pt-2">
-              <strong class="text-violet-300">Jaminan Privasi:</strong> File, pesan, dan Stego-Key tidak pernah meninggalkan perangkat Anda.
+              <strong class="text-violet-300">Jaminan Privasi:</strong> File gambar, pesan rahasia, dan Stego-Key tidak pernah disimpan permanen di server.
             </p>
           </div>
         </div>
@@ -310,8 +310,8 @@
         <div class="rounded-xl border border-amber-500/25 bg-amber-950/20 px-4 py-3 text-[11px] font-mono text-slate-300 leading-relaxed flex items-start space-x-2.5">
           <i data-lucide="info" class="w-4 h-4 text-amber-300 shrink-0 mt-0.5"></i>
           <div>
-            <strong class="text-amber-300">Tips Cover Image &amp; Batas Piksel:</strong>
-            Foto beresolusi &gt; 8 MP dapat diperkecil 1-klik langsung di browser sebelum diproses. Selain itu, area tepi putih/hitam mentok (<code class="text-slate-200">255</code>/<code class="text-slate-200">0</code>) atau piksel jenuh (<code class="text-slate-200">&ge; 246</code>) rentan mengalami <em>clipping</em> saat serangan geser kecerahan (<code class="text-slate-200">Brightness</code>), sehingga foto natural bertekstur memberikan skor ketahanan paling optimal.
+            <strong class="text-amber-300">Tips Memilih Gambar Wadah (Cover Image):</strong>
+            Foto berukuran &gt; 8 Megapiksel dapat diperkecil 1-klik langsung di browser sebelum diproses. Hindari gambar yang tepinya putih polos mentok (<code class="text-slate-200">255</code>) atau hitam polos (<code class="text-slate-200">0</code>), karena nilainya mudah terpotong batas warna (<em>clipping</em>) saat kecerahan digeser. Foto natural bertekstur memberikan hasil paling kuat.
           </div>
         </div>
       </div>
@@ -335,7 +335,7 @@
               </div>
               <h3 class="text-sm font-bold text-white font-mono">1. Sisipkan (Encode)</h3>
               <p class="text-xs text-slate-400 leading-relaxed">
-                Hitung kapasitas payload otomatis, kunci pesan dengan AES-256-GCM, amati <strong>Heatmap Piksel</strong>, metrik PSNR/SSIM, dan <strong>Bit Animator 4-Tahap</strong>.
+                Hitung daya tampung gambar otomatis, kunci pesan dengan AES-256-GCM, lihat <strong>Peta Selisih Piksel</strong>, skor kualitas gambar (PSNR/SSIM), dan <strong>Animasi 4-Tahap</strong>.
               </p>
             </div>
             <button type="button" id="btn-dash-card-encode" class="w-full py-2 px-3 rounded-xl text-xs font-mono font-bold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 flex items-center justify-center space-x-1.5 transition-colors cursor-pointer">
@@ -352,7 +352,7 @@
               </div>
               <h3 class="text-sm font-bold text-white font-mono">2. Ekstrak (Decode)</h3>
               <p class="text-xs text-slate-400 leading-relaxed">
-                Baca ulang pesan dari Stego-PNG dengan fitur <strong>Auto-Switch Mode</strong> cerdas, verifikasi integritas tag GCM, statistik Reed-Solomon, dan ekspor <code>.txt</code>.
+                Baca kembali pesan dari gambar Stego-PNG dengan fitur <strong>Deteksi Mode Otomatis</strong>, cek keaslian kunci password, jumlah perbaikan otomatis, dan simpan ke <code>.txt</code>.
               </p>
             </div>
             <button type="button" id="btn-dash-card-decode" class="w-full py-2 px-3 rounded-xl text-xs font-mono font-bold bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-500/35 flex items-center justify-center space-x-1.5 transition-colors cursor-pointer">
@@ -369,7 +369,7 @@
               </div>
               <h3 class="text-sm font-bold text-white font-mono">3. Inspeksi Bitplane</h3>
               <p class="text-xs text-slate-400 leading-relaxed">
-                Bongkar gambar menjadi 8 lapis biner (<em>Bit 7 MSB</em> hingga <em>Bit 0 LSB</em>) pada kanal R/G/B/Luminance untuk audit steganalisis visual &amp; zoom detail.
+                Bongkar gambar menjadi 8 lapis bit penyusun warna (dari <em>Bit 0</em> paling halus hingga <em>Bit 7</em> pembentuk gambar utama) untuk melihat jejak penyisipan.
               </p>
             </div>
             <button type="button" id="btn-dash-card-bitplanes" class="w-full py-2 px-3 rounded-xl text-xs font-mono font-bold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/35 flex items-center justify-center space-x-1.5 transition-colors cursor-pointer">
@@ -407,31 +407,31 @@
           <table class="w-full text-left font-mono text-[11px]">
             <thead class="bg-slate-900/90 text-slate-400 text-[10px] uppercase border-b border-slate-800">
               <tr>
-                <th class="py-2.5 px-3">Kebutuhan / Skenario</th>
-                <th class="py-2.5 px-3">Rekomendasi Mode</th>
-                <th class="py-2.5 px-3">Alasan Teknis</th>
+                <th class="py-2.5 px-3">Kebutuhan / Situasi</th>
+                <th class="py-2.5 px-3">Saran Pilihan</th>
+                <th class="py-2.5 px-3">Penjelasan Mudah</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-800/70 text-slate-300">
               <tr>
-                <td class="py-2.5 px-3">Kirim pesan/data panjang via file PNG lossless</td>
+                <td class="py-2.5 px-3">Kirim pesan panjang lewat file PNG utuh</td>
                 <td class="py-2.5 px-3 text-cyan-300 font-bold">PRNG-LSB</td>
-                <td class="py-2.5 px-3 text-slate-400">Kapasitas ~3 bit/piksel dengan perubahan warna nyaris nol (PSNR sangat tinggi).</td>
+                <td class="py-2.5 px-3 text-slate-400">Daya tampung sangat besar (~3 bit per piksel) dengan perubahan warna yang nyaris tidak terlihat.</td>
               </tr>
               <tr>
-                <td class="py-2.5 px-3">Gambar melewati kompresi JPEG atau filter ringan</td>
+                <td class="py-2.5 px-3">Gambar bakal dikompresi JPEG atau diberi filter ringan</td>
                 <td class="py-2.5 px-3 text-emerald-300 font-bold">Robust DCT+QIM+RS</td>
-                <td class="py-2.5 px-3 text-slate-400">Koefisien DCT menengah + Reed-Solomon sanggup memulihkan bit yang rusak akibat kompresi.</td>
+                <td class="py-2.5 px-3 text-slate-400">Data ditanam ke frekuensi gambar + cadangan Reed-Solomon sehingga pesan tetap selamat walau gambar menurun kualitasnya.</td>
               </tr>
               <tr>
-                <td class="py-2.5 px-3">Memeriksa apakah sebuah gambar disisipi pesan LSB</td>
+                <td class="py-2.5 px-3">Mengecek apakah sebuah gambar berisi pesan LSB</td>
                 <td class="py-2.5 px-3 text-indigo-300 font-bold">Inspeksi Bitplane</td>
-                <td class="py-2.5 px-3 text-slate-400">Bitplane 0 (LSB) menampilkan pola noise/struktur yang membedakan area bersih vs tersisipi.</td>
+                <td class="py-2.5 px-3 text-slate-400">Lapisan Bit 0 (LSB) memperlihatkan bintik acak yang membedakan area bersih dengan area berisi data.</td>
               </tr>
               <tr>
-                <td class="py-2.5 px-3">Membuktikan ketahanan metode secara objektif</td>
+                <td class="py-2.5 px-3">Mengukur seberapa kuat pesan bertahan saat dirusak</td>
                 <td class="py-2.5 px-3 text-rose-300 font-bold">Auto Stress-Test / Arena</td>
-                <td class="py-2.5 px-3 text-slate-400">Mengukur BER, koreksi ECC, dan PSNR di berbagai distorsi secara otomatis &amp; adil.</td>
+                <td class="py-2.5 px-3 text-slate-400">Mengukur persentase kerusakan bit, perbaikan otomatis, dan kemiripan visual secara adil &amp; terukur.</td>
               </tr>
             </tbody>
           </table>
@@ -449,7 +449,7 @@
           <span class="px-2 py-0.5 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-mono font-bold text-[10px]">ALUR ENCODE</span>
           <span><strong class="text-white">1.</strong> Unggah Cover Image &rarr; <strong class="text-white">2.</strong> Pilih Mode (LSB / Robust) &rarr; <strong class="text-white">3.</strong> Tulis Pesan &amp; Password Opsional &rarr; <strong class="text-white">4.</strong> Sisipkan &amp; amati <em class="text-cyan-300">Bit Animator</em>.</span>
         </div>
-        <span class="text-[10px] font-mono text-slate-400">Output wajib Lossless PNG agar bit pesan tidak rusak</span>
+        <span class="text-[10px] font-mono text-slate-400">Hasil disimpan sebagai PNG utuh (tanpa kompresi buang data)</span>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -463,7 +463,7 @@
                 <i data-lucide="sliders" class="w-4 h-4"></i>
                 <span>Konfigurasi Media &amp; Payload</span>
               </h2>
-              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-slate-800/80 text-slate-400 border border-slate-700">600k PBKDF2 &bull; GCM</span>
+              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-slate-800/80 text-slate-400 border border-slate-700" title="Password diperkuat 600.000 kali (PBKDF2) + enkripsi AES-256-GCM">AES-256-GCM &bull; 600rb&times; Kunci</span>
             </div>
 
             <!-- Cover Image Dropzone -->
@@ -482,7 +482,7 @@
                     <i data-lucide="upload-cloud" class="w-6 h-6"></i>
                   </div>
                   <p class="text-xs text-slate-200 font-medium">Klik untuk memilih atau tarik gambar ke sini</p>
-                  <p class="text-[10px] text-slate-400 font-mono">Maks 32 MB &bull; Maks 8 MP &bull; Output Lossless PNG</p>
+                  <p class="text-[10px] text-slate-400 font-mono">Maks 32 MB &bull; Maks 8 MP &bull; Hasil PNG Utuh</p>
                 </div>
                 <div id="encode-dropzone-preview" class="hidden flex items-center space-x-3.5 p-2 bg-slate-900/90 rounded-xl border border-slate-700">
                   <img id="encode-preview-img" class="w-14 h-14 object-cover rounded-lg border border-cyan-500/30 shadow-md" alt="Pratinjau Cover">
@@ -511,7 +511,7 @@
                     <span class="text-xs font-bold text-white">PRNG-LSB</span>
                     <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-sm shadow-cyan-400"></span>
                   </div>
-                  <span class="text-[10px] text-slate-400 mt-1 leading-snug">Kapasitas sangat besar &bull; Bit diacak PRNG &bull; Rapuh jika diedit/JPEG</span>
+                  <span class="text-[10px] text-slate-400 mt-1 leading-snug">Muat sangat banyak &bull; Posisi bit diacak &bull; Rapuh jika diedit/JPG</span>
                 </label>
                 <label class="relative flex flex-col p-3 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer hover:border-emerald-400 transition-all has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-950/40 has-[:checked]:shadow-md has-[:checked]:shadow-emerald-500/10">
                   <input type="radio" name="encode-mode" value="robust" class="sr-only">
@@ -519,7 +519,7 @@
                     <span class="text-xs font-bold text-white">Robust DCT+ECC</span>
                     <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400"></span>
                   </div>
-                  <span class="text-[10px] text-slate-400 mt-1 leading-snug">Kapasitas lebih kecil &bull; Tahan JPEG/Noise &bull; QIM + Reed-Solomon</span>
+                  <span class="text-[10px] text-slate-400 mt-1 leading-snug">Muat lebih sedikit &bull; Tahan JPG/Noise &bull; Cadangan Anti-Rusak</span>
                 </label>
               </div>
             </div>
@@ -529,7 +529,7 @@
               <div class="flex justify-between text-xs font-mono">
                 <span class="text-slate-400 flex items-center space-x-1.5">
                   <i data-lucide="database" class="w-3.5 h-3.5 text-slate-500"></i>
-                  <span>Kuota Kapasitas Payload:</span>
+                  <span>Daya Tampung Pesan:</span>
                 </span>
                 <span id="capacity-label" class="text-cyan-400 font-bold">0 / 0 bytes</span>
               </div>
@@ -537,7 +537,7 @@
                 <div id="capacity-bar" class="bg-cyan-500 h-full w-0 rounded-full transition-all duration-300"></div>
               </div>
               <p id="capacity-overhead-note" class="text-[10px] font-mono text-slate-400">
-                Mode UTF-8 mentah (0B crypto envelope). Isi Stego-Key untuk mengaktifkan enkripsi AES-256-GCM.
+                Teks biasa (0B tambahan). Isi Stego-Key jika ingin mengunci pesan dengan enkripsi AES-256-GCM.
               </p>
               <p id="capacity-mode-compare" class="hidden text-[10px] font-mono text-slate-400 pt-1 border-t border-slate-800/80"></p>
             </div>
@@ -564,7 +564,7 @@
                   <i data-lucide="key" class="w-3.5 h-3.5 text-cyan-400"></i>
                   <span>Stego-Key / Password (AES-256-GCM)</span>
                 </label>
-                <span class="text-[10px] text-cyan-400/90 font-mono">+49B Envelope AAD</span>
+                <span class="text-[10px] text-cyan-400/90 font-mono">+49B Header Enkripsi</span>
               </div>
               <div class="relative">
                 <input type="password" id="encode-key" autocomplete="new-password" placeholder="Opsional: jika diisi, pesan dienkripsi AES-256 & posisi LSB diacak kunci" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono pr-10">
@@ -574,7 +574,7 @@
               </div>
               <div id="encode-key-strength-wrap" class="hidden space-y-1">
                 <div class="flex justify-between items-center text-[10px] font-mono">
-                  <span class="text-slate-400">Kekuatan Entropi Kunci</span>
+                  <span class="text-slate-400">Kekuatan Password (Entropi)</span>
                   <span id="encode-key-strength-label" class="text-amber-400 font-bold">Lemah (0 bits)</span>
                 </div>
                 <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
@@ -619,20 +619,20 @@
 
             <!-- Quantitative Metrics 3-Cards -->
             <div class="grid grid-cols-3 gap-3">
-              <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 text-center hover:border-slate-700 transition-all">
-                <p class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">MSE (Error)</p>
+              <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 text-center hover:border-slate-700 transition-all" title="Mean Squared Error: rata-rata selisih nilai piksel antara gambar asli dan gambar hasil">
+                <p class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">MSE (Selisih Piksel)</p>
                 <p id="metric-mse" class="text-base font-extrabold font-mono text-slate-100 mt-0.5">&mdash;</p>
                 <span class="text-[9px] text-slate-500">Makin kecil makin mirip asli</span>
               </div>
-              <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 text-center hover:border-slate-700 transition-all">
-                <p class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">PSNR (dB)</p>
+              <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 text-center hover:border-slate-700 transition-all" title="Peak Signal-to-Noise Ratio: skor kualitas gambar dalam desibel (dB)">
+                <p class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">PSNR (Kualitas dB)</p>
                 <p id="metric-psnr" class="text-base font-extrabold font-mono text-cyan-400 mt-0.5">&mdash;</p>
-                <span class="text-[9px] text-slate-500">&gt; 40 dB = Tak kasat mata</span>
+                <span class="text-[9px] text-slate-500">&gt; 40 dB = Tak terlihat bedanya</span>
               </div>
-              <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 text-center hover:border-slate-700 transition-all">
-                <p class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">SSIM (Struktur)</p>
+              <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 text-center hover:border-slate-700 transition-all" title="Structural Similarity Index: kemiripan bentuk gambar di mata manusia">
+                <p class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">SSIM (Kemiripan Bentuk)</p>
                 <p id="metric-ssim" class="text-base font-extrabold font-mono text-emerald-400 mt-0.5">&mdash;</p>
-                <span class="text-[9px] text-slate-500">1.0 = Identik sempurna</span>
+                <span class="text-[9px] text-slate-500">1.0 = Sama persis dengan asli</span>
               </div>
             </div>
 
@@ -699,7 +699,7 @@
                 </div>
                 <div>
                   <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-slate-100">Step-by-Step Bit Animator</h2>
-                  <p class="text-[11px] text-slate-400 font-mono">Penjelasan bertahap: Teks &rarr; Bit Biner &rarr; Modulasi Piksel/DCT &rarr; Stego PNG</p>
+                  <p class="text-[11px] text-slate-400 font-mono">Urutan proses: Teks &rarr; Bit (0 &amp; 1) &rarr; Tanam ke Gambar &rarr; Stego PNG</p>
                 </div>
               </div>
 
@@ -756,7 +756,7 @@
             </div>
             <div>
               <h2 class="text-base font-bold text-white font-mono uppercase tracking-wider">Mesin Ekstraksi Pesan (Decode)</h2>
-              <p class="text-xs text-slate-400 font-mono">Ekstrak pesan rahasia, verifikasi integritas AES-GCM &amp; cek statistik Reed-Solomon ECC</p>
+              <p class="text-xs text-slate-400 font-mono">Baca kembali pesan rahasia, cek keaslian kunci AES-GCM &amp; perbaikan Reed-Solomon</p>
             </div>
           </div>
           <span class="px-2.5 py-1 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700">Auto-Detect Mode Aktif</span>
@@ -771,7 +771,7 @@
         <div class="space-y-1.5">
           <label class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
             <i data-lucide="file-check" class="w-3.5 h-3.5 text-cyan-400"></i>
-            <span>Unggah Stego-Image (Wajib Lossless PNG)</span>
+            <span>Unggah Stego-Image (PNG Utuh / Tanpa Kompresi)</span>
           </label>
           <div id="decode-dropzone" class="border-2 border-dashed border-slate-700 hover:border-cyan-400 rounded-2xl p-5 text-center cursor-pointer transition-all bg-slate-950/40 hover:bg-cyan-950/10 group">
             <input type="file" id="decode-image-input" accept="image/png,image/jpeg,image/bmp,image/webp" class="hidden">
@@ -804,11 +804,11 @@
           <div class="grid grid-cols-2 gap-3">
             <label class="flex items-center space-x-2.5 p-3 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/40 transition-all">
               <input type="radio" name="decode-mode" value="lsb" checked class="text-cyan-500">
-              <span class="text-xs font-mono font-medium text-slate-200">Mode LSB Spasial</span>
+              <span class="text-xs font-mono font-medium text-slate-200">Mode LSB (Piksel Langsung)</span>
             </label>
             <label class="flex items-center space-x-2.5 p-3 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/40 transition-all">
               <input type="radio" name="decode-mode" value="robust" class="text-cyan-500">
-              <span class="text-xs font-mono font-medium text-slate-200">Mode Robust DCT+ECC</span>
+              <span class="text-xs font-mono font-medium text-slate-200">Mode Robust (Tahan Kompresi)</span>
             </label>
           </div>
         </div>
@@ -873,9 +873,9 @@
           <div>
             <h2 class="text-base font-bold text-white font-mono flex items-center space-x-2">
               <i data-lucide="layers" class="w-5 h-5 text-cyan-400"></i>
-              <span>Bitplane Slicing Decomposer (Lapisan Bit 0 &mdash; 7)</span>
+              <span>Pembuka Lapisan Bit Gambar (Bitplane 0 &mdash; 7)</span>
             </h2>
-            <p class="text-xs text-slate-400 font-mono mt-1">Klik kartu bitplane mana saja untuk memperbesar (Lightbox Zoom). Pilih kanal Luma atau R / G / B.</p>
+            <p class="text-xs text-slate-400 font-mono mt-1">Klik gambar bitplane mana saja untuk memperbesar. Pilih lapisan warna: Kecerahan (Luma) atau Merah/Hijau/Biru.</p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
@@ -894,7 +894,7 @@
         </div>
 
         <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-[11px] font-mono text-slate-400 leading-relaxed">
-          <strong class="text-cyan-300">Kenapa Bitplane penting?</strong> Setiap nilai piksel (0&ndash;255) tersusun atas 8 bit. <strong class="text-slate-200">Bit 0 (LSB)</strong> terlihat acak seperti derau (noise), sehingga perubahan bit di sini tidak disadari mata. Sebaliknya, <strong class="text-slate-200">Bit 7 (MSB)</strong> menyimpan kontur utama gambar.
+          <strong class="text-cyan-300">Kenapa Lapisan Bit (Bitplane) penting?</strong> Setiap nilai warna piksel (0&ndash;255) tersusun dari 8 bit. <strong class="text-slate-200">Bit 0 (LSB)</strong> tampak acak seperti bintik halus (<em>noise</em>), sehingga perubahan di sini tidak disadari mata. Sebaliknya, <strong class="text-slate-200">Bit 7 (MSB)</strong> menyimpan bentuk utama gambar.
         </div>
 
         <!-- Persistent Alert Box for Bitplanes -->
@@ -1098,19 +1098,19 @@
                   <span>Jenis Distorsi / Serangan</span>
                 </label>
                 <select id="attack-type" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 font-mono focus:outline-none">
-                  <option value="jpeg">Kompresi JPEG Lossy (Q-factor)</option>
-                  <option value="gaussian_noise">Gaussian Noise (Derau Acak)</option>
+                  <option value="jpeg">Kompresi JPEG (Penurunan Kualitas)</option>
+                  <option value="gaussian_noise">Gaussian Noise (Bintik Halus Acak)</option>
                   <option value="noise">Salt &amp; Pepper (Bintik Hitam-Putih)</option>
-                  <option value="speckle">Multiplicative Speckle Noise</option>
-                  <option value="gaussian_blur">Gaussian Blur (Low-Pass Filter)</option>
-                  <option value="median_blur">Median Filter (Non-linear)</option>
-                  <option value="sharpen">Unsharp Masking (Penajaman)</option>
-                  <option value="brightness">Geser Kecerahan (Brightness)</option>
-                  <option value="contrast">Skala Kontras (Contrast)</option>
-                  <option value="histogram_eq">CLAHE Histogram Equalization</option>
+                  <option value="speckle">Speckle Noise (Bintik Terang-Gelap)</option>
+                  <option value="gaussian_blur">Gaussian Blur (Efek Kabur Halus)</option>
+                  <option value="median_blur">Median Filter (Penghalus Bintik)</option>
+                  <option value="sharpen">Unsharp Masking (Penajaman Tepi)</option>
+                  <option value="brightness">Brightness (Geser Kecerahan)</option>
+                  <option value="contrast">Contrast (Atur Ketajaman Kontras)</option>
+                  <option value="histogram_eq">CLAHE (Perataan Kontras Otomatis)</option>
                   <option value="resize">Resize (Perkecil lalu Perbesar)</option>
-                  <option value="rotate">Rotasi Geometrik Ringan</option>
-                  <option value="crop">Potong Tepi (Cropping)</option>
+                  <option value="rotate">Rotasi (Putar Gambar Ringan)</option>
+                  <option value="crop">Cropping (Potong Tepi Gambar)</option>
                 </select>
               </div>
 
@@ -1204,24 +1204,24 @@
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center">
-                <p class="text-[9px] font-mono text-slate-400 uppercase">MSE Serangan</p>
+              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center" title="Mean Squared Error: rata-rata selisih piksel sebelum & sesudah diserang">
+                <p class="text-[9px] font-mono text-slate-400 uppercase">MSE (Selisih)</p>
                 <p id="attack-metric-mse" class="text-sm font-extrabold font-mono text-rose-400 mt-0.5">&mdash;</p>
               </div>
-              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center">
-                <p class="text-[9px] font-mono text-slate-400 uppercase">PSNR Serangan</p>
+              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center" title="Peak Signal-to-Noise Ratio: skor kualitas visual gambar pasca-serangan (makin tinggi makin baik)">
+                <p class="text-[9px] font-mono text-slate-400 uppercase">PSNR (Kualitas)</p>
                 <p id="attack-metric-psnr" class="text-sm font-extrabold font-mono text-cyan-300 mt-0.5">&mdash;</p>
               </div>
-              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center">
-                <p class="text-[9px] font-mono text-slate-400 uppercase">SSIM Serangan</p>
+              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center" title="Structural Similarity: kemiripan bentuk gambar (1.0 = identik)">
+                <p class="text-[9px] font-mono text-slate-400 uppercase">SSIM (Kemiripan)</p>
                 <p id="attack-metric-ssim" class="text-sm font-extrabold font-mono text-slate-100 mt-0.5">&mdash;</p>
               </div>
-              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center" title="Bit Error Rate mentah sebelum dikoreksi Reed-Solomon">
-                <p class="text-[9px] font-mono text-slate-400 uppercase">Pre-ECC BER</p>
+              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center" title="Persentase bit pesan yang rusak sebelum diperbaiki otomatis oleh Reed-Solomon">
+                <p class="text-[9px] font-mono text-slate-400 uppercase">Rusak Awal (Pre-ECC)</p>
                 <p id="attack-channel-ber" class="text-sm font-extrabold font-mono text-indigo-300 mt-0.5">&mdash;</p>
               </div>
-              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center col-span-2 sm:col-span-1" title="Bit Error Rate akhir setelah koreksi Reed-Solomon">
-                <p class="text-[9px] font-mono text-slate-400 uppercase">Post-ECC BER</p>
+              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center col-span-2 sm:col-span-1" title="Sisa bit pesan yang masih rusak setelah koreksi otomatis Reed-Solomon (0.00% = pulih sempurna)">
+                <p class="text-[9px] font-mono text-slate-400 uppercase">Sisa Rusak (Post-ECC)</p>
                 <p id="attack-metric-ber" class="text-sm font-extrabold font-mono text-amber-400 mt-0.5">&mdash;</p>
               </div>
             </div>
@@ -1260,9 +1260,9 @@
             <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
               <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-cyan-400 flex items-center space-x-2">
                 <i data-lucide="swords" class="w-4 h-4"></i>
-                <span>Arena Adu Langsung: Spatial LSB vs DCT+QIM+RS</span>
+                <span>Arena Adu Langsung: Mode LSB vs Mode Robust</span>
               </h2>
-              <span class="text-[10px] font-mono text-slate-400">Seed Serangan Identik</span>
+              <span class="text-[10px] font-mono text-slate-400">Jenis &amp; Kekuatan Serangan Sama Persis</span>
             </div>
 
             <div id="bench-verdict-banner" class="hidden p-3.5 rounded-xl border text-xs font-mono"></div>
@@ -1276,27 +1276,27 @@
               <!-- LSB Arena Card -->
               <div class="bg-slate-950/80 rounded-2xl p-4 border border-slate-800 space-y-3">
                 <div class="flex justify-between items-center">
-                  <span class="text-xs font-mono font-bold text-cyan-300">PRNG-LSB Spasial</span>
+                  <span class="text-xs font-mono font-bold text-cyan-300">Mode LSB (Piksel Langsung)</span>
                   <span id="bench-lsb-status" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-400">&mdash;</span>
                 </div>
                 <div class="h-40 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-center overflow-hidden p-1">
                   <img id="bench-lsb-img" class="max-h-full max-w-full object-contain" alt="Stego LSB Pasca Serangan">
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-[10px] font-mono">
-                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
-                    <span class="text-slate-500 block">Encode PSNR</span>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800" title="Skor kualitas gambar sebelum diserang">
+                    <span class="text-slate-500 block">PSNR Awal (Kualitas)</span>
                     <span id="bench-lsb-enc-psnr" class="text-slate-200 font-bold">&mdash;</span>
                   </div>
-                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
-                    <span class="text-slate-500 block">Attack PSNR</span>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800" title="Skor kualitas gambar setelah diserang">
+                    <span class="text-slate-500 block">PSNR Pasca-Serang</span>
                     <span id="bench-lsb-att-psnr" class="text-cyan-300 font-bold">&mdash;</span>
                   </div>
-                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
-                    <span class="text-slate-500 block">Pre-ECC BER</span>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800" title="Persentase bit pesan rusak sebelum diperbaiki">
+                    <span class="text-slate-500 block">Rusak Awal (Pre-ECC)</span>
                     <span id="bench-lsb-channel-ber" class="text-indigo-300 font-bold">&mdash;</span>
                   </div>
-                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
-                    <span class="text-slate-500 block">Post-ECC BER</span>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800" title="Sisa bit pesan yang rusak setelah koreksi">
+                    <span class="text-slate-500 block">Sisa Rusak (Post-ECC)</span>
                     <span id="bench-lsb-ber" class="text-amber-400 font-bold">&mdash;</span>
                   </div>
                 </div>
@@ -1306,27 +1306,27 @@
               <!-- Robust Arena Card -->
               <div class="bg-slate-950/80 rounded-2xl p-4 border border-slate-800 space-y-3">
                 <div class="flex justify-between items-center">
-                  <span class="text-xs font-mono font-bold text-emerald-300">Robust DCT+QIM+RS</span>
+                  <span class="text-xs font-mono font-bold text-emerald-300">Mode Robust (Tahan Serangan)</span>
                   <span id="bench-robust-status" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-400">&mdash;</span>
                 </div>
                 <div class="h-40 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-center overflow-hidden p-1">
                   <img id="bench-robust-img" class="max-h-full max-w-full object-contain" alt="Stego Robust Pasca Serangan">
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-[10px] font-mono">
-                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
-                    <span class="text-slate-500 block">Encode PSNR</span>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800" title="Skor kualitas gambar sebelum diserang">
+                    <span class="text-slate-500 block">PSNR Awal (Kualitas)</span>
                     <span id="bench-robust-enc-psnr" class="text-slate-200 font-bold">&mdash;</span>
                   </div>
-                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
-                    <span class="text-slate-500 block">Attack PSNR</span>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800" title="Skor kualitas gambar setelah diserang">
+                    <span class="text-slate-500 block">PSNR Pasca-Serang</span>
                     <span id="bench-robust-att-psnr" class="text-cyan-300 font-bold">&mdash;</span>
                   </div>
-                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
-                    <span class="text-slate-500 block">Pre-ECC BER</span>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800" title="Persentase bit pesan rusak sebelum diperbaiki otomatis">
+                    <span class="text-slate-500 block">Rusak Awal (Pre-ECC)</span>
                     <span id="bench-robust-channel-ber" class="text-indigo-300 font-bold">&mdash;</span>
                   </div>
-                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
-                    <span class="text-slate-500 block">Post-ECC BER</span>
+                  <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800" title="Sisa bit pesan yang rusak setelah koreksi otomatis Reed-Solomon">
+                    <span class="text-slate-500 block">Sisa Rusak (Post-ECC)</span>
                     <span id="bench-robust-ber" class="text-emerald-400 font-bold">&mdash;</span>
                   </div>
                 </div>
@@ -1465,7 +1465,7 @@
         <span>StegoLab v4.0 &bull; Laboratorium Steganografi Dual-Domain &amp; Ketahanan Citra</span>
       </div>
       <div class="text-[11px] text-slate-400">
-        Berjalan Lokal (Offline) &bull; Zero CDN &bull; AES-256-GCM (600k PBKDF2) &bull; Reed-Solomon
+        Zero Storage &bull; Aset Mandiri (Tanpa CDN) &bull; AES-256-GCM (600rb PBKDF2) &bull; Reed-Solomon
       </div>
     </div>
   </footer>

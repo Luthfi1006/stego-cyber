@@ -7,8 +7,8 @@
 [![ECC](https://img.shields.io/badge/Error%20Correction-Reed--Solomon-orange)](https://github.com/tomerfiliba/reedsolo)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **Aplikasi Web Lokal Interaktif untuk Eksplorasi, Simulasi, dan Pengujian Ketahanan Steganografi Citra Digital (Spatial vs. Transform Domain).**  
-> Didesain khusus untuk tugas mata kuliah **Keamanan Siber**, riset komparatif, dan demonstrasi offline interaktif di `localhost`.
+> **Aplikasi Web Interaktif untuk Eksplorasi, Simulasi, dan Pengujian Ketahanan Steganografi Gambar Digital (Mode LSB vs. Mode Robust).**  
+> Didesain untuk tugas mata kuliah **Keamanan Siber**, pembelajaran interaktif, dan riset perbandingan ketahanan pesan rahasia di balik gambar.
 
 ---
 
@@ -82,9 +82,9 @@ Proyek **Stego-Cyber** dibangun sebagai laboratorium eksperimen interaktif yang 
 * Menghitung nilai **MSE** (*Mean Squared Error*), **PSNR** (*Peak Signal-to-Noise Ratio* dalam satuan dB), dan **SSIM** (*Structural Similarity Index Measure*) secara otomatis antara cover-image dan stego-image.
 * Dilengkapi *interactive image comparison slider* untuk membandingkan perbedaan visual secara langsung.
 
-### 7. 100% Offline-Ready & Bebas Cloud
-* Seluruh operasi pemrosesan citra, enkripsi, dan ekstraksi dijalankan secara lokal di CPU mesin pengguna.
-* Data rahasia dan gambar tidak pernah meninggalkan *localhost*, menjamin kerahasiaan (*data privacy*) penuh.
+### 7. Privasi Tanpa Simpan (Zero Storage) & Tanpa CDN
+* Gambar, pesan rahasia, dan password diproses sementara di memori RAM tanpa disimpan permanen ke database maupun disk.
+* Seluruh aset antarmuka (Tailwind & Lucide) dimuat mandiri (*self-hosted*, tanpa CDN pihak ketiga), dilengkapi *Content-Security-Policy* ketat dan validasi batas 32 MB / 8 MP.
 
 ---
 
@@ -126,7 +126,7 @@ $$\text{Stego Image} \xrightarrow{\text{LSB / DCT Extract}} \text{Raw Bitstream}
 | Kategori | Teknologi / Pustaka | Versi | Peran |
 |---|---|---|---|
 | **Platform** | Python | 3.10+ | Bahasa pemrograman utama backend |
-| **Web Server** | Flask | $\ge 3.0.0$ | HTTP REST API & Web routing lokal |
+| **Web Server** | Flask | $\ge 3.0.0$ | HTTP REST API & penyaji antarmuka web |
 | **Pengolahan Matriks** | NumPy | $\ge 1.26.0$ | Manipulasi array n-dimensi piksel citra |
 | **Transformasi Sinyal**| SciPy | $\ge 1.11.0$ | Komputasi Discrete Cosine Transform (DCT) |
 | **Computer Vision** | OpenCV (`opencv-python`) | $\ge 4.9.0$ | Pemrosesan citra dan simulasi serangan |
@@ -155,10 +155,10 @@ stego-cyber/
 ├── test_qa_suite.py                           # 27 QA & boundary tests (API, MIME, 13 attacks, edge)
 ├── test_security_and_ux.py                    # 19 security, CSP, crypto v2 & Node DOM/XSS tests
 ├── templates/
-│   └── index.html                             # Web UI 5-Tab 100% CSP-clean & offline-ready
+│   └── index.html                             # Web UI 5-Tab 100% CSP-clean & ramah pemula
 └── static/
     └── js/
-        ├── vendor/                            # Tailwind & Lucide lokal (zero CDN)
+        ├── vendor/                            # Tailwind & Lucide mandiri (tanpa CDN)
         ├── tailwind-config.js                 # Konfigurasi tema eksternal (CSP script-src 'self')
         └── app.js                             # Controller frontend, resize ≤8 MP, stress-test & visualizer
 ```
@@ -221,10 +221,10 @@ Jika seluruh pengujian lolos, ketiga suite (**64 test cases** = 18 unit test + 2
 Setelah server berjalan di `http://127.0.0.1:5000`, antarmuka web akan menampilkan **Dashboard** beranda beserta **4 tab laboratorium utama** yang dapat diklik:
 
 ### Beranda: Dashboard Edukatif & Navigasi Cepat
-- Menjelaskan **apa itu steganografi**, perbedaannya dengan kriptografi (*defense-in-depth*), alur kerja 4 tahap, cara kerja algoritma web (**PRNG-LSB**, **Robust DCT+QIM+RS**, dan keamanan **AES-256-GCM** lokal), panduan memilih mode, serta tombol pintas menuju masing-masing modul.
+- Menjelaskan **apa itu steganografi**, perbedaannya dengan kriptografi (*proteksi ganda*), alur kerja 4 tahap, cara kerja algoritma web (**PRNG-LSB**, **Robust DCT+QIM+RS**, dan keamanan **AES-256-GCM**), panduan memilih mode, serta tombol pintas menuju masing-masing modul.
 
 ### Tab 1: Sisipkan (Encode)
-1. **Unggah Cover Image** (*drag-and-drop* atau klik area unggah). Format: PNG, JPG, BMP, WebP (maksimal 32 MB / 8 MP — tersedia tombol 1-klik **Perkecil Otomatis ke ≤ 8 MP (Lokal)** di browser jika resolusi terlalu besar).
+1. **Unggah Cover Image** (*drag-and-drop* atau klik area unggah). Format: PNG, JPG, BMP, WebP (maksimal 32 MB / 8 MP — tersedia tombol 1-klik **Perkecil Otomatis ke ≤ 8 MP (Di Browser)** jika resolusi foto terlalu besar).
 2. **Pilih Domain Penyisipan:**
    - **PRNG-LSB** — kapasitas sangat besar, namun rapuh terhadap kompresi/editing.
    - **Robust DCT+ECC** — kapasitas jauh lebih kecil (~1/80 dari LSB karena memakai blok DCT $8\times 8$, pengulangan header $7\times$, dan paritas Reed-Solomon), namun tahan serangan JPEG/blur/noise.
@@ -320,7 +320,7 @@ Robustness Lab memfasilitasi pengujian empiris ketahanan metode steganografi ter
 
 ## 🔒 Prinsip Keamanan
 
-1. **Principle of Least Privilege & Local-Only:** Aplikasi berjalan pada antarmuka *loopback* (`127.0.0.1`) dengan mode debug nonaktif secara default dan aset 100% lokal (zero CDN).
+1. **Principle of Least Privilege & Zero Storage:** Mode debug Flask nonaktif secara default, aset frontend dimuat mandiri (tanpa CDN eksternal), dan tidak ada penyimpanan gambar/pesan permanen di disk maupun database.
 2. **Kriptografi Authenticated v2 (AES-256-GCM + 600k PBKDF2 + AAD):** Kunci diturunkan dengan PBKDF2-HMAC-SHA256 600.000 iterasi (standar OWASP), terikat ke domain mode via AAD (`stegolab:{mode}:v2`), kompresi Deflate adaptif dengan guard anti-*zip-bomb* (16 MB), dan kompatibel mundur dengan payload v1.
 3. **Strict Web Hardening & Zero XSS:** Header `Content-Security-Policy` (`script-src 'self'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` pada `/api/*`, serta sanitasi penuh DOM tanpa inline `<script>` maupun `on*=` handler.
 4. **Anti-DoS & Magic-Bytes Validation:** Validasi signature & batas 8 MP sebelum dekode piksel penuh, pembatasan ukuran request 32 MB, serta *clamping* seluruh parameter serangan citra.
@@ -335,7 +335,7 @@ Proyek ini dikembangkan secara kolaboratif oleh **3 anggota tim** untuk mata kul
 |---|---|---|
 | **[Luthfi Abdullah](https://github.com/Luthfi1006)** | *Lead Architect & Core Engine* | Algoritma dual-domain (`PRNG-LSB` & `Robust DCT+QIM+Reed-Solomon`), *DC headroom shift*, metrik (`MSE/PSNR/SSIM/BER`), serta integrasi backend API (`stego_engine.py`, `app.py`). |
 | **Zaky** | *Cybersecurity, Attacks & QA* | Kriptografi terautentikasi `AES-256-GCM + PBKDF2 600k` (`security.py`), web hardening (`Strict CSP`, anti-CSRF, validasi batas/magic-byte), 13 simulator serangan, serta 64 skenario uji otomatis (`test_*.py`). |
-| **Frendi** | *Frontend UI/UX & Visualizer* | Antarmuka 5-Tab 100% offline (`templates/index.html`, Tailwind & Lucide lokal), logika DOM interaktif (`static/js/app.js`), *Bit Animator*, tombol 1-klik resize `≤ 8 MP`, *Auto Stress-Test UI*, dan dokumentasi (`README.md`). |
+| **Frendi** | *Frontend UI/UX & Visualizer* | Antarmuka 5-Tab CSP-clean (`templates/index.html`, Tailwind & Lucide tanpa CDN), logika DOM interaktif (`static/js/app.js`), *Bit Animator*, tombol 1-klik resize `≤ 8 MP`, *Auto Stress-Test UI*, dan dokumentasi (`README.md`). |
 
 * **Lisensi:** Proyek ini didistribusikan di bawah lisensi [MIT License](LICENSE) — bebas digunakan untuk keperluan akademis, pembelajaran, dan pengembangan lebih lanjut.
 

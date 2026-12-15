@@ -173,7 +173,7 @@ function clearInlineAlert(boxId) {
 
 async function downscaleImageFileToSafeLimit(file, maxPixels = 7_500_000) {
   if (!file || typeof document === 'undefined' || typeof Image === 'undefined') {
-    throw new Error('Browser tidak mendukung resize gambar lokal.');
+    throw new Error('Browser tidak mendukung fitur perkecil gambar otomatis.');
   }
   const objUrl = URL.createObjectURL(file);
   try {
@@ -227,16 +227,16 @@ function showOversizedResizeAlert(boxId, file, width, height, onResized) {
   const dimsText = (width && height)
     ? `(${width} x ${height} px = ${((width * height) / 1_000_000).toFixed(2)} MP)`
     : '(melebihi 8.00 MP)';
-  const msg = `Dimensi gambar terlalu besar ${dimsText}. Batas keamanan server maksimal 8.00 MP (8.000.000 piksel). Anda dapat memperkecil gambar ini 1-klik secara lokal di browser.`;
+  const msg = `Dimensi gambar terlalu besar ${dimsText}. Batas keamanan server maksimal 8.00 MP (8.000.000 piksel). Anda dapat memperkecil gambar ini 1-klik langsung di browser sebelum diproses.`;
   setInlineAlert(boxId, 'error', 'Resolusi Gambar Terlalu Besar (>8 MP)', msg, {
-    label: 'Perkecil Otomatis ke ≤ 8 MP (Lokal)',
+    label: 'Perkecil Otomatis ke ≤ 8 MP (Di Browser)',
     onClick: async (btn) => {
       const origLabel = btn.textContent;
       btn.disabled = true;
       btn.textContent = 'Memperkecil di browser...';
       try {
         const resized = await downscaleImageFileToSafeLimit(file);
-        showToast(`Gambar diperkecil lokal (${formatBytes(resized.size)}) dan siap diproses.`, 'success', 'Resolusi Aman');
+        showToast(`Gambar diperkecil di browser (${formatBytes(resized.size)}) dan siap diproses.`, 'success', 'Resolusi Aman');
         onResized(resized);
       } catch (err) {
         btn.disabled = false;
@@ -751,20 +751,20 @@ function updateCapacityUI() {
   if (noteEl) {
     if (cap > 0 && totalBytes > cap) {
       noteEl.className = 'text-[10px] font-mono text-rose-400 font-bold';
-      noteEl.textContent = `Kapasitas terlampaui ${totalBytes - cap} B! Ringkas pesan atau pindah ke PRNG-LSB.`;
+      noteEl.textContent = `Pesan melebihi batas sebanyak ${totalBytes - cap} B! Ringkas pesan atau pindah ke Mode LSB.`;
     } else if (hasKey) {
       noteEl.className = 'text-[10px] font-mono text-cyan-300';
-      noteEl.textContent = `Payload: ${rawBytes}B UTF-8 + ${overhead}B AES-256-GCM v2 envelope (estimasi sebelum kompresi).`;
+      noteEl.textContent = `Isi pesan: ${rawBytes}B teks + ${overhead}B AES-256-GCM (data pengaman kunci).`;
     } else {
       noteEl.className = 'text-[10px] font-mono text-slate-400';
-      noteEl.textContent = 'Mode UTF-8 mentah (0B crypto envelope). Isi Stego-Key untuk enkripsi AES-256-GCM.';
+      noteEl.textContent = 'Teks biasa (0B tambahan). Isi Stego-Key jika ingin mengunci pesan dengan enkripsi AES-256-GCM.';
     }
   }
 
   if (compareEl) {
     if (state.encodeFile && (state.lsbCapacity > 0 || state.robustCapacity > 0)) {
       compareEl.classList.remove('hidden');
-      compareEl.textContent = `Perbandingan Cover Ini: PRNG-LSB = ${formatBytes(state.lsbCapacity)} (${state.lsbCapacity.toLocaleString()} B) | Robust DCT+ECC = ${formatBytes(state.robustCapacity)} (${state.robustCapacity.toLocaleString()} B)`;
+      compareEl.textContent = `Daya Tampung Gambar Ini: Mode LSB = ${formatBytes(state.lsbCapacity)} (${state.lsbCapacity.toLocaleString()} B) | Mode Robust = ${formatBytes(state.robustCapacity)} (${state.robustCapacity.toLocaleString()} B)`;
     } else {
       compareEl.classList.add('hidden');
       compareEl.textContent = '';
@@ -801,7 +801,7 @@ function updateCapacityUI() {
         'encode-alert-box',
         'error',
         'Gambar Polos Tidak Didukung Mode Robust',
-        'Semua piksel gambar ini berwarna seragam (varians = 0). Mode Robust DCT+QIM membutuhkan tekstur/variasi piksel. Gunakan gambar foto bertekstur atau pindah ke mode PRNG-LSB.'
+        'Semua piksel gambar ini berwarna polos/seragam. Mode Robust butuh gambar yang memiliki tekstur dan variasi warna (seperti foto). Gunakan foto bertekstur atau pindah ke Mode LSB.'
       );
       return;
     }
@@ -810,7 +810,7 @@ function updateCapacityUI() {
         'encode-alert-box',
         'error',
         'Resolusi Gambar Terlalu Kecil untuk Mode Robust',
-        'Mode Robust memerlukan blok DCT 8x8 yang cukup untuk menampung header 448-bit dan paritas Reed-Solomon. Gunakan gambar beresolusi lebih besar (minimal >= 128x128 px) atau pindah ke PRNG-LSB.'
+        'Mode Robust membutuhkan gambar minimal sekitar 128x128 px agar cukup menampung penanda & data cadangan anti-rusak Reed-Solomon. Gunakan gambar lebih besar atau pindah ke Mode LSB.'
       );
       return;
     }
@@ -821,14 +821,14 @@ function updateCapacityUI() {
           'encode-alert-box',
           'warning',
           'Payload Terlalu Besar untuk Mode Robust DCT+ECC',
-          `Total payload (${totalBytes} B${hasKey ? ', termasuk +49B enkripsi AES' : ''}) melebihi kapasitas Robust gambar ini (${cap} B, selisih ${overBy} B). Mode Robust kapasitasnya jauh lebih kecil karena pengulangan header 7x & paritas Reed-Solomon. Ringkas pesan, gunakan gambar lebih besar, atau pindah ke PRNG-LSB (muat s/d ${state.lsbCapacity.toLocaleString()} B).`
+          `Total ukuran pesan (${totalBytes} B${hasKey ? ', termasuk +49B pengaman AES' : ''}) melebihi kapasitas Mode Robust gambar ini (${cap} B, kelebihan ${overBy} B). Kapasitas Mode Robust memang jauh lebih kecil karena menyisipkan data cadangan anti-rusak (Reed-Solomon) & pengulangan 7x. Ringkas pesan, gunakan gambar lebih besar, atau pindah ke Mode LSB (muat s/d ${state.lsbCapacity.toLocaleString()} B).`
         );
       } else {
         setInlineAlert(
           'encode-alert-box',
           'warning',
           'Payload Melebihi Kapasitas Gambar',
-          `Total payload (${totalBytes} B) melebihi kapasitas maksimal mode ${mode.toUpperCase()} (${cap} B, kelebihan ${overBy} B). Ringkas pesan atau unggah gambar dengan resolusi lebih besar.`
+          `Total ukuran pesan (${totalBytes} B) melebihi kapasitas maksimal mode ${mode.toUpperCase()} (${cap} B, kelebihan ${overBy} B). Ringkas pesan atau unggah gambar dengan resolusi lebih besar.`
         );
       }
       return;
@@ -838,7 +838,7 @@ function updateCapacityUI() {
         'encode-alert-box',
         'info',
         'Ruang Sisa Robust Sangat Terbatas',
-        `Kapasitas Robust gambar ini ${cap} B. Karena Stego-Key memakai 49 B amplop AES-256-GCM, sisa ruang efektif tinggal ~${Math.max(0, cap - overhead)} B.`
+        `Kapasitas Mode Robust gambar ini ${cap} B. Karena kunci password memakai 49 B data pengaman AES-256-GCM, sisa ruang pesan tinggal ~${Math.max(0, cap - overhead)} B.`
       );
       return;
     }
@@ -889,8 +889,8 @@ function handleDecodeFile(file) {
       setInlineAlert(
         'decode-alert-box',
         'warning',
-        'Peringatan Format Lossy (.JPG / .WebP)',
-        'File JPEG/WebP menggunakan kompresi lossy yang dapat merusak bit LSB. Pastikan file yang diunggah adalah PNG lossless atau gunakan Mode Robust.'
+        'Peringatan Format Kompresi (.JPG / .WebP)',
+        'File JPEG/WebP memakai kompresi yang memangkas detail gambar sehingga bisa merusak pesan LSB. Pastikan file yang diunggah adalah PNG utuh atau gunakan Mode Robust.'
       );
     }
   };
@@ -1012,8 +1012,8 @@ function validateBenchPayloadBudget() {
     setInlineAlert(
       'attack-alert-box',
       'error',
-      'Cover Polos Tidak Didukung Arena Robust',
-      'Arena menguji LSB vs Robust DCT sekaligus. Gambar polos tidak kompatibel dengan Mode Robust. Pilih foto/gambar bertekstur.'
+      'Gambar Polos Tidak Didukung Arena Robust',
+      'Arena menguji Mode LSB vs Mode Robust sekaligus. Gambar polos tidak cocok untuk Mode Robust. Pilih foto/gambar bertekstur.'
     );
     return false;
   }
@@ -1028,7 +1028,7 @@ function validateBenchPayloadBudget() {
       'attack-alert-box',
       'error',
       'Resolusi Gambar Terlalu Kecil untuk Arena Robust',
-      'Gambar cover terlalu kecil untuk menampung header Robust DCT (448-bit) + Reed-Solomon. Gunakan gambar lebih besar (>= 128x128 px).'
+      'Gambar terlalu kecil untuk menampung penanda & cadangan anti-rusak Mode Robust. Gunakan gambar lebih besar (>= 128x128 px).'
     );
     return false;
   }
@@ -1036,8 +1036,8 @@ function validateBenchPayloadBudget() {
     setInlineAlert(
       'attack-alert-box',
       'warning',
-      'Pesan Uji Terlalu Besar untuk Robust DCT di Arena',
-      `Estimasi payload (${totalBytes} B) melebihi kapasitas Robust cover ini (${state.benchRobustCapacity} B). Ringkas pesan uji atau gunakan gambar lebih besar.`
+      'Pesan Uji Terlalu Besar untuk Mode Robust di Arena',
+      `Ukuran pesan uji (${totalBytes} B) melebihi daya tampung Mode Robust gambar ini (${state.benchRobustCapacity} B). Ringkas pesan uji atau gunakan gambar lebih besar.`
     );
     return false;
   }
@@ -1157,7 +1157,7 @@ async function submitEncode() {
     return;
   }
   if (mode === 'robust' && state.isUniformColor) {
-    const msg = 'Gambar polos (satu warna) tidak dapat diproses di Mode Robust DCT. Gunakan foto bertekstur atau pindah ke PRNG-LSB.';
+    const msg = 'Gambar polos (satu warna) tidak bisa diproses di Mode Robust. Gunakan foto bertekstur atau pindah ke Mode LSB.';
     setInlineAlert('encode-alert-box', 'error', 'Gambar Polos Ditolak', msg);
     showToast(msg, 'error', 'Mode Robust Tidak Kompatibel');
     return;
@@ -1253,10 +1253,10 @@ function renderEncodeResult(data) {
     const compressed = Boolean(data.compressed);
     const modeLabel = data.mode_used === 'robust' ? 'ROBUST DCT+RS' : 'PRNG-LSB';
     badges.innerHTML = `
-      <span class="px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">DOMAIN: ${escapeHtml(modeLabel)}</span>
-      <span class="px-2.5 py-1 rounded-lg ${keyUsed ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30' : 'bg-slate-900 text-slate-400 border border-slate-700'}">AES-GCM: ${keyUsed ? 'AKTIF' : 'NONAKTIF'}</span>
-      <span class="px-2.5 py-1 rounded-lg ${compressed ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30' : 'bg-slate-900 text-slate-400 border border-slate-700'}">KOMPRESI DEFLATE: ${compressed ? 'AKTIF' : 'TIDAK'}</span>
-      <span class="px-2.5 py-1 rounded-lg bg-violet-500/10 text-violet-300 border border-violet-500/30">PBKDF2: 600k iterasi</span>
+      <span class="px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">METODE: ${escapeHtml(modeLabel)}</span>
+      <span class="px-2.5 py-1 rounded-lg ${keyUsed ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30' : 'bg-slate-900 text-slate-400 border border-slate-700'}">ENKRIPSI AES-GCM: ${keyUsed ? 'AKTIF' : 'NONAKTIF'}</span>
+      <span class="px-2.5 py-1 rounded-lg ${compressed ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30' : 'bg-slate-900 text-slate-400 border border-slate-700'}">RINGKAS TEKS (DEFLATE): ${compressed ? 'AKTIF' : 'TIDAK'}</span>
+      <span class="px-2.5 py-1 rounded-lg bg-violet-500/10 text-violet-300 border border-violet-500/30">PENGUATAN KUNCI: 600rb&times;</span>
     `;
   }
 
@@ -1390,19 +1390,19 @@ function renderAnimStage() {
         <div class="bg-cyan-950/25 border border-cyan-500/25 rounded-lg p-2.5 text-[11px] text-slate-300 leading-relaxed">
           <strong class="text-cyan-300">Apa yang terjadi di sini?</strong>
           ${trace.encrypted
-            ? 'Pesan terlebih dahulu dikunci dengan <strong class="text-white">AES-256-GCM</strong> (menggunakan kunci PBKDF2 600.000 iterasi) menjadi amplop biner acak, lalu dipecah menjadi aliran bit 0 dan 1.'
-            : 'Setiap karakter teks pada pesan Anda diubah menjadi kode byte UTF-8, lalu dipecah menjadi aliran bit biner (<strong class="text-cyan-300">1</strong> dan <strong class="text-slate-400">0</strong>). 1 karakter standar = 8 bit.'}
+            ? 'Pesan terlebih dahulu dikunci dengan <strong class="text-white">AES-256-GCM</strong> (password diperkuat 600.000 kali agar kebal tebakan) menjadi kode acak, lalu dipecah menjadi deretan bit 0 dan 1.'
+            : 'Setiap huruf pada pesan diubah menjadi kode byte, lalu dipecah menjadi deretan bit (<strong class="text-cyan-300">1</strong> dan <strong class="text-slate-400">0</strong>). 1 huruf standar = 8 bit.'}
         </div>
         <div class="flex items-center space-x-2 flex-wrap text-xs gap-y-1.5">
           ${textLabel}
           ${trace.encrypted ? '<span class="px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">AES-256-GCM</span>' : ''}
           ${compressedBadge}
-          ${totalBytes ? `<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[10px]">Payload: ${escapeHtml(totalBytes)}</span>` : ''}
+          ${totalBytes ? `<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[10px]">Ukuran: ${escapeHtml(totalBytes)}</span>` : ''}
           ${totalBits ? `<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-cyan-300 text-[10px]">${escapeHtml(totalBits)}</span>` : ''}
         </div>
         ${charPills ? `<div class="flex flex-wrap gap-1.5">${charPills}</div>` : ''}
         <div class="space-y-1">
-          <p class="text-[10px] text-slate-400">Cuplikan Aliran Bit (Bitstream Awal):</p>
+          <p class="text-[10px] text-slate-400">Cuplikan Deretan Bit Awal (0 &amp; 1):</p>
           <div class="font-mono text-sm tracking-[0.15em] break-all p-2.5 bg-slate-900 rounded-lg border border-slate-800 max-h-24 overflow-auto">${bitString || '<span class="text-slate-500">(kosong)</span>'}</div>
         </div>
       </div>`;
@@ -1413,7 +1413,7 @@ function renderAnimStage() {
       const rows = coeffs.map((coeff) => `
         <div class="grid grid-cols-5 gap-2 items-center text-[10px] py-1 border-b border-slate-800/60">
           <span class="text-slate-400">Blok ${escapeHtml(coeff.block || '')}</span>
-          <span class="text-slate-400">Koord ${escapeHtml(coeff.coord || '')}</span>
+          <span class="text-slate-400">Titik ${escapeHtml(coeff.coord || '')}</span>
           <span class="text-slate-500">${escapeHtml(coeff.before)}</span>
           <span class="text-cyan-300">${escapeHtml(coeff.after)}</span>
           <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-center">Bit ${escapeHtml(coeff.bit)}</span>
@@ -1421,12 +1421,12 @@ function renderAnimStage() {
       c.innerHTML = `
         <div class="space-y-2.5">
           <div class="bg-emerald-950/25 border border-emerald-500/25 rounded-lg p-2.5 text-[11px] text-slate-300 leading-relaxed">
-            <strong class="text-emerald-300">Pratinjau Koefisien Frekuensi DCT 8×8:</strong>
-            Gambar diubah ke kanal kecerahan (Y), dibagi menjadi blok <strong class="text-white">DCT 8×8</strong>, lalu dipilih 3 koefisien frekuensi menengah agar tidak mudah hilang oleh kompresi JPEG maupun terlihat oleh mata.
+            <strong class="text-emerald-300">Pratinjau Pola Frekuensi (DCT 8×8):</strong>
+            Gambar diubah ke tingkat kecerahan (Y), dibagi menjadi kotak kecil <strong class="text-white">DCT 8×8</strong> piksel, lalu dipilih 3 titik frekuensi menengah agar pesan tetap aman walau gambar dikompresi JPEG namun tidak terlihat oleh mata.
           </div>
-          <div class="grid grid-cols-5 gap-2 text-[9px] font-bold text-slate-500 px-1"><span>Blok</span><span>Koord (u,v)</span><span>Asli</span><span>Terkuantisasi</span><span>Target Bit</span></div>
-          <div class="bg-slate-900 rounded-lg border border-slate-800 p-2 max-h-40 overflow-auto">${rows || '<p class="text-slate-500 text-[11px]">Tidak ada sampel koefisien.</p>'}</div>
-          <p class="text-[10px] text-slate-400">QIM Δ=${escapeHtml(dct.delta ?? 50)} · Reed-Solomon NSYM=${escapeHtml(dct.rs_nsym ?? 50)} · Header diulang ${escapeHtml(dct.header_rep ?? 7)}×</p>
+          <div class="grid grid-cols-5 gap-2 text-[9px] font-bold text-slate-500 px-1"><span>Kotak</span><span>Posisi (u,v)</span><span>Nilai Asli</span><span>Setelah Diatur</span><span>Target Bit</span></div>
+          <div class="bg-slate-900 rounded-lg border border-slate-800 p-2 max-h-40 overflow-auto">${rows || '<p class="text-slate-500 text-[11px]">Tidak ada sampel titik frekuensi.</p>'}</div>
+          <p class="text-[10px] text-slate-400">Langkah QIM Δ=${escapeHtml(dct.delta ?? 50)} · Cadangan Anti-Rusak Reed-Solomon (${escapeHtml(dct.rs_nsym ?? 50)} byte) · Penanda diulang ${escapeHtml(dct.header_rep ?? 7)}×</p>
         </div>`;
     } else {
       const pixels = (trace.original_pixels || []).slice(0, 8);
@@ -1447,8 +1447,8 @@ function renderAnimStage() {
       c.innerHTML = `
         <div class="space-y-2.5">
           <div class="bg-cyan-950/25 border border-cyan-500/25 rounded-lg p-2.5 text-[11px] text-slate-300 leading-relaxed">
-            <strong class="text-cyan-300">Pemilihan Piksel Pembawa (PRNG):</strong>
-            Engine memilih koordinat piksel secara acak deterministik (${trace.keyed_scatter ? '<strong class="text-emerald-300">diacak dengan Stego-Key Anda</strong>' : 'urutan PRNG standar'}). Perhatikan bit paling kanan yang bergaris bawah &mdash; itulah <strong class="text-amber-300">LSB (Least Significant Bit)</strong> yang akan ditumpangi pesan.
+            <strong class="text-cyan-300">Pemilihan Titik Warna (Piksel) Pembawa:</strong>
+            Mesin memilih titik piksel secara acak terarah (${trace.keyed_scatter ? '<strong class="text-emerald-300">diacak dengan Stego-Key Anda</strong>' : 'urutan acak standar'}). Perhatikan bit paling kanan yang bergaris bawah &mdash; itulah <strong class="text-amber-300">LSB (bit paling kecil)</strong> yang akan ditumpangi pesan.
           </div>
           <div class="bg-slate-900 rounded-lg border border-slate-800 p-2 max-h-44 overflow-auto">${rows}</div>
         </div>`;
@@ -1466,11 +1466,11 @@ function renderAnimStage() {
       c.innerHTML = `
         <div class="space-y-2.5">
           <div class="bg-emerald-950/25 border border-emerald-500/25 rounded-lg p-2.5 text-[11px] text-slate-300 leading-relaxed">
-            <strong class="text-emerald-300">Koreksi Galat Reed-Solomon + Kuantisasi QIM:</strong>
-            Payload dilindungi kode paritas <strong class="text-violet-300">Reed-Solomon</strong> (mampu memulihkan bit yang rusak akibat serangan), lalu ditanamkan ke koefisien DCT 8×8 menggunakan <strong class="text-emerald-300">QIM</strong> dengan langkah kuantisasi Δ=${escapeHtml(dct.delta ?? 50)}.
+            <strong class="text-emerald-300">Perlindungan Anti-Rusak Reed-Solomon + Penyesuaian QIM:</strong>
+            Pesan dilindungi data cadangan <strong class="text-violet-300">Reed-Solomon</strong> (mampu memperbaiki bit yang rusak akibat serangan), lalu ditanamkan ke kotak DCT 8×8 menggunakan metode <strong class="text-emerald-300">QIM</strong> (jarak pengelompokan Δ=${escapeHtml(dct.delta ?? 50)}).
           </div>
           <div class="flex flex-wrap gap-2 text-[10px] font-mono">
-            <span class="px-2 py-1 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">DCT 8×8 mid-frequency</span>
+            <span class="px-2 py-1 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">DCT 8×8 frekuensi tengah</span>
             <span class="px-2 py-1 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">QIM Δ=${escapeHtml(dct.delta ?? 50)}</span>
             <span class="px-2 py-1 rounded bg-violet-500/10 text-violet-300 border border-violet-500/30">Reed-Solomon NSYM=${escapeHtml(dct.rs_nsym ?? 50)}</span>
           </div>
@@ -1502,13 +1502,13 @@ function renderAnimStage() {
     const stegoImg = document.getElementById('img-stego-view');
     const src = stegoImg && stegoImg.src ? escapeHtml(stegoImg.src) : '';
     const statsInfo = state.lastModifiedPixels
-      ? `${state.lastModifiedPixels.toLocaleString()} piksel mengalami penyesuaian mikro (${state.lastModifiedPct}% dari total gambar)`
+      ? `${state.lastModifiedPixels.toLocaleString()} piksel mengalami penyesuaian halus (${state.lastModifiedPct}% dari total gambar)`
       : 'Seluruh bit pesan telah tertanam rapi';
     c.innerHTML = `
       <div class="space-y-3 text-center">
         <div class="bg-emerald-950/25 border border-emerald-500/25 rounded-lg p-2.5 text-[11px] text-slate-300 leading-relaxed text-left">
           <strong class="text-emerald-300">Stego-Image Selesai Dirakit:</strong>
-          Gambar dirakit ulang dengan ${trace.mode === 'robust' ? 'domain frekuensi DCT + QIM + paritas Reed-Solomon' : 'penyisipan acak PRNG-LSB'}. ${escapeHtml(statsInfo)}. Wajib unduh sebagai <strong class="text-white">PNG Lossless</strong>.
+          Gambar dirakit ulang dengan ${trace.mode === 'robust' ? 'pola frekuensi DCT 8×8 + QIM + cadangan Reed-Solomon' : 'penyisipan acak Mode LSB'}. ${escapeHtml(statsInfo)}. Wajib unduh sebagai <strong class="text-white">PNG utuh</strong> agar pesan tidak rusak.
         </div>
         <div class="flex items-center justify-center space-x-3">
           ${src ? `<img src="${src}" class="h-20 rounded-lg border border-cyan-500/40 shadow-lg shadow-cyan-500/10" alt="Pratinjau Stego">` : ''}
@@ -1984,9 +1984,9 @@ function renderAttackResult(data, mode) {
     const autoNote = data.auto_switched ? ` (Auto-deteksi: ${(data.mode_used || mode).toUpperCase()})` : '';
     eccEl.textContent = (data.mode_used === 'robust'
       ? (data.ecc_success
-        ? `Reed-Solomon: ${stats.corrected || 0} simbol galat berhasil diperbaiki`
-        : 'Paritas Reed-Solomon terlampaui')
-      : 'LSB Spasial (tanpa paritas ECC)') + autoNote;
+        ? `Reed-Solomon: ${stats.corrected || 0} byte rusak berhasil diperbaiki`
+        : 'Batas perbaikan Reed-Solomon terlampaui')
+      : 'Mode LSB (tanpa fitur perbaikan otomatis)') + autoNote;
   }
 
   const out = document.getElementById('attack-message-output');
@@ -2148,24 +2148,24 @@ function renderBenchmarkResult(data) {
   setText(
     'bench-robust-ecc',
     rob.ecc_success
-      ? `RS-ECC: ${robEcc.corrected || 0} simbol galat diperbaiki (Sisa galat: 0)`
-      : 'RS-ECC: Ambang koreksi Reed-Solomon terlampaui'
+      ? `Reed-Solomon: ${robEcc.corrected || 0} byte rusak diperbaiki (Sisa rusak: 0)`
+      : 'Reed-Solomon: Batas perbaikan otomatis terlampaui'
   );
 
   if (verdict) {
     verdict.classList.remove('hidden');
     if (robOk && !lsbOk) {
       verdict.className = 'p-3.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-xs font-mono';
-      verdict.textContent = `WINNER: Robust DCT+QIM+RS! Mode LSB Spasial gagal (${((lsb.channel_ber || 0) * 100).toFixed(1)}% BER mentah), sedangkan DCT+RS pulih 100% utuh.`;
+      verdict.textContent = `WINNER: Robust DCT+QIM+RS! Mode LSB gagal (${((lsb.channel_ber || 0) * 100).toFixed(1)}% bit awal rusak), sedangkan Mode Robust pulih 100% utuh.`;
     } else if (robOk && lsbOk) {
       verdict.className = 'p-3.5 rounded-xl border border-cyan-500/40 bg-cyan-500/10 text-cyan-300 text-xs font-mono';
-      verdict.textContent = 'KEDUANYA SELAMAT: Distorsi cukup ringan sehingga LSB Spasial maupun DCT+RS sama-sama berhasil pulih.';
+      verdict.textContent = 'KEDUANYA SELAMAT: Gangguan cukup ringan sehingga Mode LSB maupun Mode Robust sama-sama berhasil pulih.';
     } else if (!robOk && lsbOk) {
       verdict.className = 'p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-mono';
-      verdict.textContent = 'LSB Spasial bertahan pada transformasi ini sementara grid blok DCT bergeser.';
+      verdict.textContent = 'Mode LSB bertahan pada gangguan ini sementara susunan kotak DCT 8×8 ikut bergeser.';
     } else {
       verdict.className = 'p-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300 text-xs font-mono';
-      verdict.textContent = 'DISTORSI EKSTREM: Baik LSB Spasial maupun DCT+QIM+RS melampaui batas toleransi pemulihan.';
+      verdict.textContent = 'GANGGUAN TERLALU BERAT: Baik Mode LSB maupun Mode Robust melampaui batas toleransi pemulihan.';
     }
   }
 }
@@ -2216,10 +2216,10 @@ const STRESS_SUITE_PRESETS = {
 };
 
 const SUITE_ERROR_MAP = {
-  'Reed-Solomon ECC recovery failed (residual byte errors remain).': 'Pemulihan Reed-Solomon gagal (sisa galat melebihi kapasitas paritas).',
-  'Payload header destroyed by attack.': 'Header stego hancur oleh serangan sehingga panjang/lokasi payload tidak terbaca.',
-  'Extracted payload corrupted by attack.': 'Isi payload terkorupsi setelah serangan.',
-  'Payload recovery failed after attack.': 'Ekstraksi payload gagal setelah serangan.',
+  'Reed-Solomon ECC recovery failed (residual byte errors remain).': 'Perbaikan otomatis Reed-Solomon gagal (terlalu banyak bagian pesan yang rusak).',
+  'Payload header destroyed by attack.': 'Penanda pembuka pesan hancur oleh serangan sehingga posisi/panjang pesan tidak terbaca.',
+  'Extracted payload corrupted by attack.': 'Isi pesan rusak akibat serangan.',
+  'Payload recovery failed after attack.': 'Pesan gagal dibaca kembali setelah serangan.',
 };
 
 function formatSuiteErrorNote(errMsg) {
@@ -2407,10 +2407,10 @@ function renderStressSuiteSummary(results, mode, totalPlanned, aborted = false, 
     let domainNarrative = '';
     if (mode === 'robust') {
       domainNarrative =
-        'Mode <strong class="text-emerald-300">Robust DCT+QIM+RS</strong> menanamkan bit pada koefisien frekuensi menengah blok DCT 8×8 dengan step kuantisasi Δ=50, mengulang header 7× (majority vote), dan menambah paritas <strong class="text-violet-300">Reed-Solomon (NSYM=50)</strong>.';
+        'Mode <strong class="text-emerald-300">Robust (Tahan Serangan)</strong> menanamkan bit pada frekuensi menengah kotak DCT 8×8, mengulang info pembuka 7×, dan menambah cadangan anti-rusak <strong class="text-violet-300">Reed-Solomon</strong>.';
     } else {
       domainNarrative =
-        'Mode <strong class="text-cyan-300">PRNG-LSB Spasial</strong> menyisipkan bit langsung pada bit paling rendah (LSB 2^0) piksel RGB. Metode ini berkapasitas sangat besar, tetapi tidak memiliki koreksi galat (ECC) sehingga perubahan piksel sekecil ±1 langsung membalikkan bit pesan.';
+        'Mode <strong class="text-cyan-300">LSB (Piksel Langsung)</strong> menyisipkan pesan pada bit paling kecil (bit 0) warna piksel. Kapasitasnya sangat besar, namun tidak punya fitur perbaikan otomatis sehingga perubahan warna sekecil ±1 langsung merusak bit pesan.';
     }
 
     const autoSwitchNote = autoSwitchedFrom
@@ -2418,24 +2418,24 @@ function renderStressSuiteSummary(results, mode, totalPlanned, aborted = false, 
       : '';
 
     const survivalLine = survivedCats.length
-      ? `<li><strong class="text-emerald-300">Kategori Lolos Penuh:</strong> ${escapeHtml(survivedCats.join(', '))}${fullCatRepairs > 0 ? ` (${fullCatRepairs} simbol galat dipulihkan oleh Reed-Solomon)` : ''}.</li>`
+      ? `<li><strong class="text-emerald-300">Kategori Lolos Penuh:</strong> ${escapeHtml(survivedCats.join(', '))}${fullCatRepairs > 0 ? ` (${fullCatRepairs} byte rusak diperbaiki otomatis oleh Reed-Solomon)` : ''}.</li>`
       : '';
     const partialLine = partialCats.length
-      ? `<li><strong class="text-amber-300">Kategori Lolos Sebagian:</strong> ${escapeHtml(partialCats.join(', '))} — pesan bertahan pada poin serangan ringan, namun rusak saat intensitas melewati titik patah.</li>`
+      ? `<li><strong class="text-amber-300">Kategori Lolos Sebagian:</strong> ${escapeHtml(partialCats.join(', '))} — pesan bertahan pada serangan ringan, namun rusak saat kekuatannya melewati titik patah.</li>`
       : '';
     const eccTotalLine = mode === 'robust' && totalCorrected > 0
-      ? `<li><strong class="text-violet-300">Pemulihan Reed-Solomon:</strong> Total ${totalCorrected} simbol galat berhasil dikoreksi otomatis pada skenario yang selamat.</li>`
+      ? `<li><strong class="text-violet-300">Perbaikan Otomatis (Reed-Solomon):</strong> Total ${totalCorrected} byte rusak berhasil dipulihkan otomatis pada serangan yang selamat.</li>`
       : '';
-    let robustFailHint = 'Intensitas serangan melampaui kapasitas koreksi Reed-Solomon.';
+    let robustFailHint = 'Kekuatan serangan melebihi batas perbaikan otomatis Reed-Solomon.';
     if (mode === 'robust' && failedCats.includes('Geometris')) {
-      robustFailHint = 'Serangan geometris (Rotasi/Crop/Resize) menggeser koordinat piksel sehingga grid blok DCT 8×8 mengalami desinkronisasi.';
+      robustFailHint = 'Serangan geometris (Putar/Potong/Ubah Ukuran) menggeser posisi piksel sehingga susunan kotak DCT 8×8 ikut bergeser.';
     } else if (mode === 'robust' && failedCats.includes('Pencahayaan')) {
-      robustFailHint = 'Penskalakan kontras mengalikan amplitudo koefisien DCT melampaui batas toleransi QIM (Δ/4 = ±12.5), atau geseran kecerahan menekan area putih/hitam mentok (255/0) sehingga terjadi clipping ulang.';
+      robustFailHint = 'Perubahan kontras menggeser nilai frekuensi melewati batas aman, atau geseran kecerahan menekan area putih/hitam mentok (255/0) sehingga nilainya terpotong (clipping).';
     }
     const failedLine = failedCats.length
       ? `<li><strong class="text-rose-300">Kategori Gagal:</strong> ${escapeHtml(failedCats.join(', '))}. ${
         mode === 'lsb'
-          ? 'Distorsi piksel (termasuk clipping piksel mentok 0/255 saat geser kecerahan) menghancurkan bit LSB sehingga header CRC-8 atau autentikasi AES-256-GCM gagal. Gunakan Mode Robust jika gambar akan melewati kompresi/filter.'
+          ? 'Perubahan nilai warna (termasuk mentok di batas 0/255 saat kecerahan digeser) langsung merusak bit LSB sehingga penanda pesan atau verifikasi kunci AES-256-GCM gagal. Gunakan Mode Robust jika gambar akan melalui kompresi atau edit ringan.'
           : robustFailHint
       }</li>`
       : '';
