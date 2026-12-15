@@ -578,7 +578,37 @@ app.renderBenchmarkResult({
   }
 });
 assert(document.getElementById('bench-verdict-banner').textContent.includes('WINNER: Robust'));
-console.log('NODE_FRONTEND_TESTS_OK');
+
+// 6. Regression: a recovery failure (HTTP 200 + decode_status 'fail') must still
+//    render the attacked image + metrics, not abort like a transport error.
+(async () => {
+  app.state.attackFile = { name: 'stego.png' };
+  document.getElementById('attack-type').value = 'gaussian_noise';
+  document.getElementById('attack-intensity').value = '25';
+  global.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      attacked_image_base64: 'QUJD',
+      attack_metrics: { mse: 812.5, psnr: 19.0, ssim: 0.42 },
+      recovered_message: '',
+      decode_status: 'fail',
+      error: 'Payload header destroyed by attack.',
+      mode_used: 'robust',
+      ecc_stats: { corrected: 0, success: false },
+      ecc_success: false,
+      ber: 1.0,
+      channel_ber: 0.31,
+      channel_bit_errors: 50,
+      channel_total_bits: 160
+    })
+  });
+  await app.submitAttack();
+  assert(document.getElementById('attacked-preview-img').src, 'attacked image must render even when recovery fails');
+  assert.strictEqual(document.getElementById('attack-recovery-status').textContent, 'RECOVERY FAILED');
+  assert(document.getElementById('attack-message-output').textContent.includes('Payload header destroyed'));
+  console.log('NODE_FRONTEND_TESTS_OK');
+})().catch((err) => { console.error(err); process.exit(1); });
 """
         proc = subprocess.run(
             ["node", "-e", node_script],

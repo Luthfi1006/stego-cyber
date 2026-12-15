@@ -6,6 +6,16 @@ Robustness Lab (v3.0).
 
 Changes from v2.0
 ------------------
+* **Robust wire-format v2** — the DCT header is now a framed
+  ``magic 'RB' | flags | uint32 length | crc8`` block (repeated HEADER_REP×),
+  mirroring the LSB header so that "no robust payload" is detected by a magic
+  + CRC check rather than only the length sanity bound.  Robust payloads
+  embedded with a Stego-Key are now *keyed-scattered* (key-derived permutation
+  of the coefficient pool), making the key a real embedding secret in both
+  domains.  Old (v1) robust payloads — header without magic/CRC — are no
+  longer extractable; re-encode them.  LSB payloads are unchanged.
+* **8-bit normalization** — 16-bit PNG/WEBP covers are safely rescaled to
+  8-bit instead of being bit-truncated; other non-8-bit depths are rejected.
 * **QIM (Quantization Index Modulation)** rewritten with proper dual-
   quantizer (even/odd grid) instead of naive ±Δ/4 offset.  This provides
   maximum noise tolerance equal to Δ/4 (half the step between grids).
@@ -58,9 +68,16 @@ FLAG_ENCRYPTED = 0x01
 FLAG_KEYED_SCATTER = 0x02
 LSB_SUPPORTED_FLAGS = FLAG_ENCRYPTED | FLAG_KEYED_SCATTER
 
-HEADER_BITS = 32                               # 4 bytes = uint32 payload length in bytes
-HEADER_REP  = 7                                # Repetition factor for header protection
-HEADER_TOTAL_BITS = HEADER_BITS * HEADER_REP   # 224 bits
+# Robust framed header (wire-format v2): magic "RB" (2B) | flags (1B) |
+# uint32 len (4B) | crc8 (1B).  Mirrors the LSB header for symmetry and makes
+# "no robust payload present" detection principled instead of relying only on
+# the length sanity check.  Repeated HEADER_REP times, decoded by majority vote.
+ROBUST_MAGIC = b"RB"
+ROBUST_HEADER_BYTES = 8
+ROBUST_HEADER_BITS = ROBUST_HEADER_BYTES * 8         # 64 bits
+HEADER_REP = 7                                        # Repetition factor for header protection
+HEADER_TOTAL_BITS = ROBUST_HEADER_BITS * HEADER_REP   # 448 bits
+ROBUST_DEFAULT_SEED = 0x5242534341545442              # scatter seed when robust payload is unkeyed
 
 RS_NSYM = 50              # Reed-Solomon redundancy symbols per RS block
 RS_DATA_K = 255 - RS_NSYM # 205 data bytes per RS block
@@ -137,6 +154,34 @@ def _majority_vote(repeated_bits: List[int], rep: int) -> List[int]:
     return (arr.sum(axis=1) >= threshold).astype(np.uint8).tolist()
 
 
+def _interleave_repetition(bits: List[int], rep: int) -> List[int]:
+    """Repeat each bit *rep* times with copies spread far apart.
+
+    Layout: ``out[k * L + i] = bits[i]`` for ``L = len(bits)``.  Spreading the
+    redundant copies across the coefficient stream means a localised
+    disturbance (blur / JPEG ringing) cannot wipe out every copy of one bit,
+    which is what a naive ``[b0,b0,..,b1,b1,..]`` layout suffers from.
+    """
+    length = len(bits)
+    if length == 0 or rep <= 1:
+        return list(bits)
+    repeated = [0] * (length * rep)
+    for i, b in enumerate(bits):
+        for k in range(rep):
+            repeated[k * length + i] = b
+    return repeated
+
+
+def _deinterleave_majority(repeated_bits: List[int], rep: int) -> List[int]:
+    """Inverse of :func:`_interleave_repetition` using bit-wise majority vote."""
+    arr = np.asarray(repeated_bits, dtype=np.uint8)
+    if arr.size == 0 or rep <= 1:
+        return arr.tolist()
+    arr = arr.reshape(rep, -1)
+    threshold = rep // 2 + 1
+    return (arr.sum(axis=0) >= threshold).astype(np.uint8).tolist()
+
+
 def _crc8(data: bytes) -> int:
     crc = 0
     for b in data:
@@ -195,12 +240,34 @@ def _unpack_lsb_header(hdr_bytes: bytes) -> Optional[Tuple[int, int]]:
     return flags, length
 
 
+def _pack_robust_header(payload_len: int, flags: int) -> bytes:
+    body = struct.pack(">2sBI", ROBUST_MAGIC, flags & 0xFF, payload_len)
+    return body + bytes([_crc8(body)])
+
+
+def _unpack_robust_header(hdr_bytes: bytes) -> Optional[Tuple[int, int]]:
+    if len(hdr_bytes) != ROBUST_HEADER_BYTES:
+        return None
+    magic, flags, length, crc = struct.unpack(">2sBIB", hdr_bytes)
+    if magic != ROBUST_MAGIC or crc != _crc8(hdr_bytes[:-1]) or (flags & ~LSB_SUPPORTED_FLAGS):
+        return None
+    return flags, length
+
+
 # ============================================================================
 #  Image I/O Helpers
 # ============================================================================
 
 def _ensure_rgb(img: np.ndarray) -> np.ndarray:
-    """Return an RGB uint8 image regardless of input format."""
+    """Return an 8-bit RGB image regardless of input format / bit depth."""
+    if img.dtype == np.uint16:
+        # 16-bit -> 8-bit: scale by 257 (65535 == 255 * 257) so values map
+        # proportionally instead of being truncated to their low byte.
+        img = np.rint(img.astype(np.float64) / 257.0).clip(0, 255).astype(np.uint8)
+    elif img.dtype != np.uint8:
+        raise ValueError(
+            "Unsupported image bit depth; please use an 8-bit PNG/JPEG/BMP/WebP."
+        )
     if img.ndim == 2:
         img = cv2.cvtColor(img, cv2.COLOR_GRAY2RGB)
     elif img.shape[2] == 4:
@@ -281,7 +348,7 @@ def capacity_robust(img: np.ndarray) -> int:
     """Max embeddable *payload* bytes in robust DCT+ECC mode.
 
     Accounts for:
-    * Header repetition coding: HEADER_BITS × HEADER_REP bits.
+    * Header repetition coding: ROBUST_HEADER_BITS × HEADER_REP bits.
     * Reed-Solomon overhead: each RS block encodes up to
       (255 − RS_NSYM) = 205 data bytes and adds RS_NSYM parity bytes.
     """
@@ -432,6 +499,7 @@ def robust_encode(
     cover: np.ndarray,
     payload_bytes: bytes,
     *,
+    seed_key: Optional[str] = None,
     encrypted: bool = False,
     plaintext_sample: Optional[str] = None,
     compressed: bool = False,
@@ -440,13 +508,17 @@ def robust_encode(
 ) -> Tuple[np.ndarray, Dict[str, Any]]:
     """Embed *payload_bytes* using DCT mid-frequency QIM + RS ECC.
 
-    Wire format embedded into DCT coefficients::
+    Wire format (v2) embedded into DCT coefficients::
 
-        [header × HEADER_REP] [RS-encoded payload]
+        [robust header × HEADER_REP] [RS-encoded payload]
 
-    * Header: 32-bit big-endian uint32 = original payload length,
-      repeated HEADER_REP times for majority-vote protection.
+    * Header: ``magic 'RB' | flags | uint32 length | crc8`` repeated
+      HEADER_REP times for majority-vote protection.
     * RS payload: ``reedsolo.RSCodec(RS_NSYM).encode(payload_bytes)``.
+    * If *seed_key* is set, the RS payload bits are scattered across the
+      coefficient pool with a key-derived permutation (mirrors the LSB
+      keyed-scatter design).  The header always keeps fixed positions so a
+      decoder can read the flags before deciding whether a key is required.
     """
     img = cover.copy().astype(np.float64)
     h, w, _ = img.shape
@@ -469,23 +541,37 @@ def robust_encode(
 
     # --- Build bitstream ---
     rs_encoded = bytes(_rs.encode(payload_bytes))
-    header = struct.pack(">I", len(payload_bytes))
+    flags = (FLAG_ENCRYPTED if encrypted else 0) | (FLAG_KEYED_SCATTER if seed_key else 0)
+    header = _pack_robust_header(len(payload_bytes), flags)
     header_bits = _bytes_to_bits(header)
+    rs_bits = _bytes_to_bits(rs_encoded)
 
-    # Repetition coding for header
-    protected_header: List[int] = []
-    for b in header_bits:
-        protected_header.extend([b] * HEADER_REP)
+    # Repetition coding for header (interleaved so copies survive localised noise)
+    protected_header = _interleave_repetition(header_bits, HEADER_REP)
 
-    bitstream = protected_header + _bytes_to_bits(rs_encoded)
+    bitstream = protected_header + rs_bits
 
     num_bh = h // DCT_BLOCK
     num_bw = w // DCT_BLOCK
-    total_coeff = num_bh * num_bw * len(MID_FREQ_INDICES)
+    nz = len(MID_FREQ_INDICES)
+    total_coeff = num_bh * num_bw * nz
     if len(bitstream) > total_coeff:
         raise ValueError(
             f"Bitstream ({len(bitstream)} bits) exceeds available "
             f"DCT coefficients ({total_coeff})."
+        )
+
+    # --- Map bitstream index -> flat coefficient index ---
+    # Header bits occupy the first HEADER_TOTAL_BITS coefficients (fixed).
+    # Payload bits occupy either the next contiguous coefficients (unkeyed) or
+    # a key-derived permutation of the remaining pool (keyed scatter).
+    bit_index_by_coeff = np.full(total_coeff, -1, dtype=np.int64)
+    bit_index_by_coeff[:HEADER_TOTAL_BITS] = np.arange(HEADER_TOTAL_BITS)
+    ks = len(rs_bits)
+    if ks:
+        payload_positions = _robust_payload_positions(total_coeff, ks, seed_key)
+        bit_index_by_coeff[payload_positions] = np.arange(
+            HEADER_TOTAL_BITS, HEADER_TOTAL_BITS + ks
         )
 
     # --- Embed into Y channel via QIM ---
@@ -494,34 +580,36 @@ def robust_encode(
     ycrcb = cv2.cvtColor(img.astype(np.uint8), cv2.COLOR_RGB2YCrCb).astype(np.float64)
     Y = ycrcb[:, :, 0]
 
+    used_positions = np.flatnonzero(bit_index_by_coeff >= 0)
+    blocks_to_process = int(used_positions[-1]) // nz + 1 if used_positions.size else 0
+    total_blocks = num_bh * num_bw
+
     dct_coeffs_preview: List[Dict[str, Any]] = []
-    bit_idx = 0
-    for brow in range(num_bh):
-        for bcol in range(num_bw):
-            if bit_idx >= len(bitstream):
-                break
-            r0, c0 = brow * DCT_BLOCK, bcol * DCT_BLOCK
-            block = Y[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK].copy()
-            dct_block = dctn(block, type=2, norm="ortho")
+    for block_index in range(min(total_blocks, blocks_to_process)):
+        brow, bcol = divmod(block_index, num_bw)
+        r0, c0 = brow * DCT_BLOCK, bcol * DCT_BLOCK
+        block = Y[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK].copy()
+        dct_block = dctn(block, type=2, norm="ortho")
 
-            for (zr, zc) in MID_FREQ_INDICES:
-                if bit_idx >= len(bitstream):
-                    break
-                orig_c = float(dct_block[zr, zc])
-                dct_block[zr, zc] = _qim_embed(
-                    orig_c, bitstream[bit_idx], DCT_EMBED_STRENGTH
-                )
-                if len(dct_coeffs_preview) < 8:
-                    dct_coeffs_preview.append({
-                        "block": f"({brow},{bcol})",
-                        "coord": f"({zr},{zc})",
-                        "before": round(orig_c, 2),
-                        "after": round(float(dct_block[zr, zc]), 2),
-                        "bit": int(bitstream[bit_idx]),
-                    })
-                bit_idx += 1
+        base = block_index * nz
+        for offset, (zr, zc) in enumerate(MID_FREQ_INDICES):
+            bit_pos = int(bit_index_by_coeff[base + offset])
+            if bit_pos < 0:
+                continue
+            orig_c = float(dct_block[zr, zc])
+            dct_block[zr, zc] = _qim_embed(
+                orig_c, bitstream[bit_pos], DCT_EMBED_STRENGTH
+            )
+            if len(dct_coeffs_preview) < 8:
+                dct_coeffs_preview.append({
+                    "block": f"({brow},{bcol})",
+                    "coord": f"({zr},{zc})",
+                    "before": round(orig_c, 2),
+                    "after": round(float(dct_block[zr, zc]), 2),
+                    "bit": int(bitstream[bit_pos]),
+                })
 
-            Y[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK] = idctn(dct_block, type=2, norm="ortho")
+        Y[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK] = idctn(dct_block, type=2, norm="ortho")
 
     ycrcb[:, :, 0] = Y
     stego = cv2.cvtColor(np.clip(ycrcb, 0, 255).astype(np.uint8), cv2.COLOR_YCrCb2RGB)
@@ -551,46 +639,80 @@ def robust_encode(
     return stego, trace
 
 
-def _robust_extract_all_bits(stego: np.ndarray, max_bits: Optional[int] = None) -> List[int]:
+def _robust_extract_all_bits(stego: np.ndarray) -> np.ndarray:
+    """Return every QIM bit in raster coefficient order as a uint8 array."""
     img = stego.copy().astype(np.float64)
     h, w, _ = img.shape
     ycrcb = cv2.cvtColor(img.astype(np.uint8), cv2.COLOR_RGB2YCrCb).astype(np.float64)
     Y = ycrcb[:, :, 0]
     num_bh = h // DCT_BLOCK
     num_bw = w // DCT_BLOCK
-    all_bits: List[int] = []
+    nz = len(MID_FREQ_INDICES)
+    all_bits = np.empty(num_bh * num_bw * nz, dtype=np.uint8)
+    k = 0
     for brow in range(num_bh):
         for bcol in range(num_bw):
-            if max_bits is not None and len(all_bits) >= max_bits:
-                return all_bits[:max_bits]
             r0, c0 = brow * DCT_BLOCK, bcol * DCT_BLOCK
             block = Y[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK].copy()
             dct_block = dctn(block, type=2, norm="ortho")
             for (zr, zc) in MID_FREQ_INDICES:
-                all_bits.append(_qim_decode(dct_block[zr, zc], DCT_EMBED_STRENGTH))
-    return all_bits[:max_bits] if max_bits is not None else all_bits
+                all_bits[k] = _qim_decode(dct_block[zr, zc], DCT_EMBED_STRENGTH)
+                k += 1
+    return all_bits
 
 
-def _robust_decode_with_meta(stego: np.ndarray) -> Tuple[bytes, Dict[str, Any], Dict[str, Any]]:
+def _robust_payload_positions(
+    total_bits: int,
+    rs_bit_count: int,
+    seed_key: Optional[str],
+) -> np.ndarray:
+    """Flat coefficient indices carrying the RS payload bits.
+
+    Unkeyed: the contiguous pool right after the header.  Keyed: a
+    key-derived permutation of the pool (mirrors the LSB scatter design).
+    """
+    pool_size = total_bits - HEADER_TOTAL_BITS
+    if rs_bit_count > pool_size:
+        raise ValueError("Not enough data bits in image for the declared payload length.")
+    if seed_key:
+        seed = security.derive_scatter_seed(seed_key, domain="robust")
+        perm = np.random.default_rng(seed).permutation(pool_size)[:rs_bit_count]
+        return HEADER_TOTAL_BITS + perm
+    return np.arange(HEADER_TOTAL_BITS, HEADER_TOTAL_BITS + rs_bit_count)
+
+
+def _robust_decode_with_meta(
+    stego: np.ndarray,
+    seed_key: Optional[str] = None,
+) -> Tuple[bytes, Dict[str, Any], Dict[str, Any]]:
     all_bits = _robust_extract_all_bits(stego)
 
-    if len(all_bits) < HEADER_TOTAL_BITS:
-        raise ValueError("Image too small to contain a robust payload header.")
-
-    # --- Decode header with majority vote ---
-    raw_header = all_bits[:HEADER_TOTAL_BITS]
-    header_bits = _majority_vote(raw_header, HEADER_REP)
-    orig_len = struct.unpack(">I", _bits_to_bytes(header_bits))[0]
-    meta = {
+    meta: Dict[str, Any] = {
         "valid_header": False,
         "encrypted": False,
-        "length": orig_len,
+        "keyed_scatter": False,
+        "length": 0,
         "total_bits": HEADER_TOTAL_BITS,
     }
-
     ecc_stats: Dict[str, Any] = {
         "detected": 0, "corrected": 0, "residual": 0, "success": True,
     }
+
+    if all_bits.size < HEADER_TOTAL_BITS:
+        raise ValueError("Image too small to contain a robust payload header.")
+
+    # --- Decode header with interleaved majority vote ---
+    header_bits = _deinterleave_majority(all_bits[:HEADER_TOTAL_BITS].tolist(), HEADER_REP)
+    header_bytes = _bits_to_bytes(header_bits)[:ROBUST_HEADER_BYTES]
+    parsed = _unpack_robust_header(header_bytes)
+    if parsed is None:
+        return b"", ecc_stats, meta
+
+    flags, orig_len = parsed
+    meta["valid_header"] = True
+    meta["encrypted"] = bool(flags & FLAG_ENCRYPTED)
+    meta["keyed_scatter"] = bool(flags & FLAG_KEYED_SCATTER)
+    meta["length"] = orig_len
 
     if orig_len == 0:
         return b"", ecc_stats, meta
@@ -598,6 +720,7 @@ def _robust_decode_with_meta(stego: np.ndarray) -> Tuple[bytes, Dict[str, Any], 
     # --- Sanity check: prevent freeze / OOM from corrupted header ---
     max_possible = capacity_robust(stego)
     if orig_len > max_possible or orig_len > 10_000_000:
+        meta["valid_header"] = False
         ecc_stats["success"] = False
         ecc_stats["detected"] = -1
         ecc_stats["residual"] = -1
@@ -606,16 +729,18 @@ def _robust_decode_with_meta(stego: np.ndarray) -> Tuple[bytes, Dict[str, Any], 
             f"exceeds maximum capacity {max_possible} bytes."
         )
 
-    # --- Decode RS-encoded payload ---
+    # --- Locate and decode the RS-encoded payload ---
     num_blocks = math.ceil(orig_len / RS_DATA_K)
     rs_encoded_len = orig_len + num_blocks * RS_NSYM
-    total_bits_needed = HEADER_TOTAL_BITS + rs_encoded_len * 8
-    meta["total_bits"] = total_bits_needed
-    if total_bits_needed > len(all_bits):
-        raise ValueError("Not enough data bits in image for the declared payload length.")
+    rs_bit_count = rs_encoded_len * 8
+    meta["total_bits"] = HEADER_TOTAL_BITS + rs_bit_count
 
-    rs_bits = all_bits[HEADER_TOTAL_BITS:total_bits_needed]
-    rs_bytes = _bits_to_bytes(rs_bits)
+    if meta["keyed_scatter"] and not seed_key:
+        # Header is intact but the payload positions require the Stego-Key.
+        return b"", ecc_stats, meta
+
+    positions = _robust_payload_positions(all_bits.size, rs_bit_count, seed_key if meta["keyed_scatter"] else None)
+    rs_bytes = _bits_to_bytes(all_bits[positions].tolist())
 
     try:
         decoded_tuple = _rs.decode(rs_bytes)
@@ -635,13 +760,18 @@ def _robust_decode_with_meta(stego: np.ndarray) -> Tuple[bytes, Dict[str, Any], 
         ecc_stats["corrected"] = 0
         ecc_stats["residual"] = -1
         ecc_stats["success"] = False
+        meta["valid_header"] = False
 
     return decoded, ecc_stats, meta
 
 
-def robust_decode(stego: np.ndarray) -> Tuple[bytes, Dict[str, Any]]:
+def robust_decode(
+    stego: np.ndarray,
+    *,
+    seed_key: Optional[str] = None,
+) -> Tuple[bytes, Dict[str, Any]]:
     """Extract hidden payload from a DCT+QIM+ECC encoded *stego* image."""
-    decoded, ecc_stats, _ = _robust_decode_with_meta(stego)
+    decoded, ecc_stats, _ = _robust_decode_with_meta(stego, seed_key=seed_key)
     return decoded, ecc_stats
 
 
@@ -989,6 +1119,7 @@ def encode(
         stego, trace = robust_encode(
             cover,
             payload,
+            seed_key=key,
             encrypted=encrypted,
             plaintext_sample=message,
             compressed=compressed,
@@ -1040,7 +1171,7 @@ def decode(
 
     def _try_extract(target_mode: str) -> Tuple[bytes, Dict[str, Any], Dict[str, Any]]:
         if target_mode == "robust":
-            return _robust_decode_with_meta(stego)
+            return _robust_decode_with_meta(stego, seed_key=key)
         data_lsb, meta_lsb = _lsb_decode_with_meta(stego, seed_key=key)
         return data_lsb, {"detected": 0, "corrected": 0, "residual": 0, "success": True}, meta_lsb
 
@@ -1149,13 +1280,16 @@ def _measure_channel_ber(
 ) -> Tuple[float, int, int]:
     """Measure raw pre-ECC bit error rate between pre-attack and post-attack stego."""
     if mode == "robust":
-        _, _, meta = _robust_decode_with_meta(stego)
-        n_bits = int(meta.get("total_bits", HEADER_TOTAL_BITS))
-        ref_bits = _robust_extract_all_bits(stego, max_bits=n_bits)
-        att_bits = _robust_extract_all_bits(attacked, max_bits=n_bits)
-        errors = sum(a != b for a, b in zip(ref_bits, att_bits))
-        total = len(ref_bits)
-        return (errors / total if total else 0.0), errors, total
+        all_ref = _robust_extract_all_bits(stego)
+        _, _, meta = _robust_decode_with_meta(stego, seed_key=seed_key)
+        n_bits = min(int(meta.get("total_bits", HEADER_TOTAL_BITS)), int(all_ref.size))
+        ref_bits = all_ref[:n_bits]
+        att_bits = _robust_extract_all_bits(attacked)[:n_bits]
+        total = int(min(ref_bits.size, att_bits.size))
+        if total == 0:
+            return 0.0, 0, 0
+        errors = int(np.count_nonzero(ref_bits[:total] != att_bits[:total]))
+        return errors / total, errors, total
 
     _, meta_lsb = _lsb_decode_with_meta(stego, seed_key=seed_key)
     if not meta_lsb.get("valid_header"):
@@ -1197,7 +1331,7 @@ def run_attack(
     orig_raw: Optional[bytes] = None
     try:
         if mode == "robust":
-            orig_raw, _, orig_meta = _robust_decode_with_meta(stego)
+            orig_raw, _, orig_meta = _robust_decode_with_meta(stego, seed_key=key)
             if not orig_meta.get("valid_header"):
                 orig_raw = None
         else:
@@ -1213,7 +1347,7 @@ def run_attack(
     raw = b""
     try:
         if mode == "robust":
-            raw, ecc_stats, meta = _robust_decode_with_meta(attacked)
+            raw, ecc_stats, meta = _robust_decode_with_meta(attacked, seed_key=key)
             if not ecc_stats.get("success", False):
                 raise ValueError("Reed-Solomon ECC recovery failed (residual byte errors remain).")
         else:

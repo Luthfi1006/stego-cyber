@@ -1277,7 +1277,10 @@ async function submitAttack() {
   try {
     const res = await fetch('/api/attack', { method: 'POST', body: form });
     const data = await res.json();
-    if (!res.ok || data.error) {
+    // A recovery failure is a *valid* experiment result (HTTP 200 + decode_status
+    // "fail"), so it must still render the attacked image and metrics. Only a
+    // genuine transport/validation failure (non-2xx) is treated as an error here.
+    if (!res.ok) {
       showToast(data.error || 'Attack simulation failed.', 'error', 'Attack Error');
       if (statusEl) statusEl.textContent = 'Error';
       return;
@@ -1637,6 +1640,7 @@ if (typeof module !== 'undefined' && module.exports) {
     renderBitplanes,
     renderAttackResult,
     renderBenchmarkResult,
+    submitAttack,
     switchTab,
     switchLabMode,
     initApp,

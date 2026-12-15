@@ -149,6 +149,39 @@ class TestRobustDCTSteganography(unittest.TestCase):
         self.assertEqual(res_dec["extracted_message"], message)
         self.assertTrue(res_dec["ecc_stats"]["success"])
 
+    def test_robust_header_magic_and_crc_framing(self):
+        """Robust header v2 must carry magic + CRC framing like the LSB header."""
+        hdr = engine._pack_robust_header(123, engine.FLAG_ENCRYPTED)
+        self.assertEqual(engine._unpack_robust_header(hdr), (engine.FLAG_ENCRYPTED, 123))
+        # An LSB header must not be mistaken for a robust one (different magic)
+        self.assertIsNone(engine._unpack_robust_header(engine._pack_lsb_header(1, 0)))
+        # Corrupted CRC must be rejected
+        corrupt = bytearray(hdr)
+        corrupt[-1] ^= 0xFF
+        self.assertIsNone(engine._unpack_robust_header(bytes(corrupt)))
+        # Unknown flag bits must be rejected
+        self.assertIsNone(engine._unpack_robust_header(engine._pack_robust_header(5, 0x80)))
+
+    def test_robust_keyed_scatter_requires_correct_key(self):
+        """A keyed robust payload must be scattered and only recoverable with the key."""
+        key = "ScatterKey2026!"
+        message = "Scattered robust payload bits"
+        res_enc = engine.encode(self.cover_bytes, message, mode="robust", key=key)
+        stego_bytes = base64.b64decode(res_enc["stego_image_base64"])
+
+        ok = engine.decode(stego_bytes, mode="robust", key=key)
+        self.assertEqual(ok["status"], "success")
+        self.assertEqual(ok["extracted_message"], message)
+
+        bad = engine.decode(stego_bytes, mode="robust", key="DefinitelyWrong")
+        self.assertEqual(bad["status"], "fail")
+        self.assertEqual(bad["extracted_message"], "")
+
+        missing = engine.decode(stego_bytes, mode="robust", key=None)
+        self.assertEqual(missing["status"], "fail")
+        self.assertEqual(missing["extracted_message"], "")
+        self.assertIn("Stego-Key", missing.get("error", ""))
+
 
 class TestMetricsAndBitplanes(unittest.TestCase):
     """Test fidelity metrics calculation and bitplane slicing."""

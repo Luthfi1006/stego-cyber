@@ -179,6 +179,23 @@ class TestImageBoundaryAndFormats(unittest.TestCase):
         res_enc = engine.encode(img_bytes, "RGBATest", mode="lsb")
         self.assertIn("stego_image_base64", res_enc)
 
+    def test_16bit_png_cover_normalized_to_8bit(self):
+        """16-bit PNG covers must be rescaled to 8-bit, never bit-truncated."""
+        rng = np.random.RandomState(7)
+        arr16 = rng.randint(0, 65536, (64, 64), dtype=np.uint16)
+        ok, buf = cv2.imencode(".png", arr16)
+        self.assertTrue(ok)
+        img16 = buf.tobytes()
+        # Sanity: the encoded file really decodes as 16-bit
+        decoded = cv2.imdecode(np.frombuffer(img16, np.uint8), cv2.IMREAD_UNCHANGED)
+        self.assertEqual(decoded.dtype, np.dtype(np.uint16))
+
+        res_enc = engine.encode(img16, "SixteenBitCover", mode="lsb", key="K16")
+        stego = base64.b64decode(res_enc["stego_image_base64"])
+        res_dec = engine.decode(stego, mode="lsb", key="K16")
+        self.assertEqual(res_dec["status"], "success")
+        self.assertEqual(res_dec["extracted_message"], "SixteenBitCover")
+
     def test_unicode_and_emoji_payload(self):
         img_io, _ = generate_image(128, 128)
         img_bytes = img_io.getvalue()

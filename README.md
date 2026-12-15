@@ -138,14 +138,14 @@ $$\text{Stego Image} \xrightarrow{\text{LSB / DCT Extract}} \text{Raw Bitstream}
 stego-cyber/
 ├── .gitignore                          # Filter file temporary & cache Python
 ├── README.md                           # Dokumentasi komprehensif proyek
-├── project_brief_steganografi_web_app.md# Dokumen spesifikasi teknis (v2.2)
+├── project_brief_steganografi_web_app.md# Dokumen spesifikasi teknis (v3.0)
 ├── requirements.txt                    # Daftar dependensi pustaka Python
 ├── app.py                              # Server Flask, strict CSP headers & routing API
 ├── security.py                         # Kriptografi AES-256-GCM v2 (AAD, 600k PBKDF2, zlib)
 ├── stego_engine.py                     # PRNG-LSB, DCT-QIM + RS-ECC, heatmap & benchmark engine
-├── test_phase1.py                      # 16 unit tests inti (crypto, LSB, DCT, attacks)
-├── test_qa_suite.py                    # 20 QA & boundary tests (API, MIME, 14 attacks)
-├── test_security_and_ux.py             # 15 security, CSP, crypto v2 & Node DOM/XSS tests
+├── test_phase1.py                      # 18 unit tests inti (crypto, LSB, DCT, attacks)
+├── test_qa_suite.py                    # 21 QA & boundary tests (API, MIME, 14 attacks)
+├── test_security_and_ux.py             # 19 security, CSP, crypto v2 & Node DOM/XSS tests
 ├── templates/
 │   └── index.html                      # Web UI modern 100% CSP-clean & offline-ready
 └── static/
@@ -204,7 +204,7 @@ python test_phase1.py
 python test_qa_suite.py
 python test_security_and_ux.py
 ```
-Jika seluruh pengujian lolos, ketiga suite (51 test cases mencakup backend, kriptografi, keamanan web/CSP, dan JS DOM/XSS) akan melaporkan status `OK`.
+Jika seluruh pengujian lolos, ketiga suite (**58 test cases** mencakup backend, kriptografi, keamanan web/CSP, dan JS DOM/XSS) akan melaporkan status `OK`.
 
 ---
 
@@ -228,12 +228,12 @@ Setelah server berjalan di `http://127.0.0.1:5000`, antarmuka web akan menampilk
 
 ### Tab 2: Decode (Pengambilan Pesan)
 1. **Upload gambar stego-PNG** yang diunduh dari Tab Encode.
-2. **Pilih mode yang sama** seperti saat Encode (LSB atau Robust).
+2. **Pilih mode yang diperkirakan** dipakai saat Encode (LSB atau Robust).
 3. **Masukkan password yang sama** (jika saat Encode menggunakan password).
 4. Klik **Extract Secret Payload**.
 5. Pesan rahasia akan muncul beserta status verifikasi dan statistik ECC (jika mode Robust).
 
-> **Penting:** Mode dan password saat Decode **harus sama persis** dengan saat Encode. Jika berbeda, pesan tidak dapat diekstrak.
+> **Penting:** Jika mode yang dipilih keliru, sistem otomatis mencoba mode lainnya (*auto-fallback*) dan menandai hasilnya lewat flag `auto_switched`. Namun **password harus tetap sama persis** dengan saat Encode: untuk payload terenkripsi, AES-256-GCM menolak dekripsi bila kuncinya salah; untuk payload *keyed-scatter*, kunci yang salah membaca bit pada posisi yang salah.
 
 ### Tab 3: Bitplane Viewer
 1. **Upload gambar** (cover atau stego).
