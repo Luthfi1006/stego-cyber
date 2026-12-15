@@ -69,6 +69,10 @@ class TestAPIEndpoints(unittest.TestCase):
         data = res.get_json()
         self.assertIn("capacity_bytes", data)
         self.assertGreater(data["capacity_bytes"], 0)
+        self.assertIn("lsb_capacity_bytes", data)
+        self.assertIn("robust_capacity_bytes", data)
+        self.assertFalse(data["is_uniform_color"])
+        self.assertLess(data["robust_capacity_bytes"], data["lsb_capacity_bytes"])
 
     def test_api_encode_and_decode_roundtrip_lsb(self):
         img_io, _ = generate_image(128, 128)
@@ -322,6 +326,50 @@ class TestQAIndustrialHardening(unittest.TestCase):
         }, content_type="multipart/form-data")
         self.assertEqual(res.status_code, 400)
         self.assertIn("Unsupported file type", res.get_json().get("error", ""))
+
+    def test_multiblock_rs_fallback_strips_parity_bytes(self):
+        """When RS decode fails on >205B payload, raw data slices must skip parity bytes."""
+        x = np.linspace(0, 1, 256)
+        y = np.linspace(0, 1, 256)
+        xv, yv = np.meshgrid(x, y)
+        cover_arr = np.stack([
+            (xv + yv) * 80 + 40,
+            np.sin(xv * 12) * 50 + 128,
+            np.cos(yv * 12) * 50 + 128,
+        ], axis=-1).astype(np.uint8)
+        payload = (b"BLOCK1_" * 35)[:220]  # 220 bytes -> 2 RS blocks (205 + 15)
+        stego_arr, _ = engine.robust_encode(cover_arr, payload)
+
+        # Corrupt block-row 2 (y=16:24 -> 60 bytes strictly inside RS block 0)
+        # while keeping header (y=0:8) and RS block 1 (y>=32) untouched.
+        corrupted = stego_arr.copy()
+        corrupted[16:24, :, :] ^= 0x55
+        decoded, ecc_stats, _ = engine._robust_decode_with_meta(corrupted)
+        self.assertFalse(ecc_stats["success"])
+        self.assertEqual(len(decoded), len(payload))
+        self.assertEqual(decoded[engine.RS_DATA_K:], payload[engine.RS_DATA_K:])
+
+    def test_keyed_lsb_channel_ber_without_key_measures_header_only(self):
+        """Without Stego-Key, keyed-LSB channel_ber only inspects known header bits."""
+        img_io, _ = generate_image(128, 128)
+        enc = engine.encode(img_io.getvalue(), "KeyedSecretPayload", mode="lsb", key="SecretKey#1")
+        stego_bytes = base64.b64decode(enc["stego_image_base64"])
+        att = engine.run_attack(stego_bytes, "jpeg", 50.0, mode="lsb", key=None)
+        self.assertEqual(att["decode_status"], "fail")
+        self.assertEqual(att["channel_total_bits"], engine.LSB_HEADER_BITS)
+
+    def test_decode_fail_includes_auto_switched_field(self):
+        """All decode() failure paths must consistently include auto_switched."""
+        img_io, _ = generate_image(128, 128)
+        res_unencoded = engine.decode(img_io.getvalue(), mode="lsb", key=None)
+        self.assertEqual(res_unencoded["status"], "fail")
+        self.assertIn("auto_switched", res_unencoded)
+
+        enc = engine.encode(img_io.getvalue(), "Secret", mode="lsb", key="GoodKey")
+        stego_bytes = base64.b64decode(enc["stego_image_base64"])
+        res_wrong_key = engine.decode(stego_bytes, mode="lsb", key="BadKey")
+        self.assertEqual(res_wrong_key["status"], "fail")
+        self.assertIn("auto_switched", res_wrong_key)
 
 
 if __name__ == "__main__":

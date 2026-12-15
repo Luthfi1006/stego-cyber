@@ -52,12 +52,16 @@ Proyek **Stego-Cyber** dibangun sebagai laboratorium eksperimen interaktif yang 
 * Mengintegrasikan verifikasi integritas data (*anti-tamper*) sehingga kegagalan dekripsi atau manipulasi data dapat dideteksi secara presisi.
 
 ### 3. Step-by-Step Bit Animator (Visualizer Proses)
-* Panel kontrol interaktif: **Play / Pause / Step Forward / Speed Control**.
-* Memvisualisasikan 4 tahapan riil:
-  1. Plaintext $\to$ AES Ciphertext $\to$ Deretan bit biner (`0` dan `1`).
-  2. Inspeksi nilai piksel asli cover-image (nilai desimal RGB dan representasi biner 8-bit).
-  3. Modulasi bit pesan ke piksel target beserta visual swatch warna (*before vs after*).
-  4. Penyusunan stego-image akhir berformat lossless PNG.
+* Panel kontrol interaktif berbahasa Indonesia: **Play / Jeda / Tahap Sebelumnya / Tahap Berikutnya** serta klik langsung tab tahap 1–4.
+* Memvisualisasikan 4 tahapan riil lengkap dengan penjelasan edukatif:
+  1. **Pesan → Bit:** Plaintext $\to$ (opsional AES-256-GCM + DEFLATE) $\to$ Deretan bit biner (`0` dan `1`), lengkap dengan pemecahan byte per karakter.
+  2. **Sampel Media:** Inspeksi koordinat/indeks piksel PRNG-LSB (nilai desimal & biner 8-bit dengan sorotan bit LSB) atau pratinjau koefisien frekuensi menengah blok **DCT 8×8**.
+  3. **Modulasi Bit:** Perbandingan bit sebelum vs sesudah (`MATCHED` vs `FLIPPED ±1`) pada LSB, atau langkah kuantisasi **QIM** + proteksi paritas **Reed-Solomon** pada mode Robust.
+  4. **Stego Canvas:** Penyusunan stego-image akhir berformat *lossless* PNG beserta ringkasan persentase piksel yang dimodifikasi.
+
+### 3a. Validasi Kapasitas & Peringatan Proaktif (Batas Upload & Mode Robust)
+* **Validasi Pra-Unggah (Client & Server):** Menolak otomatis file yang melebihi **32 MB**, dimensi gambar di atas **8 MP (8.000.000 piksel)**, format non-gambar, atau pesan di atas **256 KB** sebelum membebani memori.
+* **Peringatan Khusus Mode Robust DCT+ECC:** Menampilkan perbandingan langsung kapasitas **PRNG-LSB vs Robust DCT+ECC** untuk gambar yang diunggah, memperingatkan jika payload melebihi kuota Robust (termasuk tambahan *envelope* `+49B AES-256-GCM`), menolak gambar berwarna polos/seragam (*uniform color*), serta memberi notifikasi jika pengguna mengunggah file *lossy* (`.jpg`/`.webp`) pada tab Decode.
 
 ### 4. Bitplane Viewer (8 Lapisan Citra Biner)
 * Memecah citra menjadi 8 bidang biner dari **Bitplane 0 (LSB)** hingga **Bitplane 7 (MSB)**.
@@ -144,7 +148,7 @@ stego-cyber/
 ├── security.py                         # Kriptografi AES-256-GCM v2 (AAD, 600k PBKDF2, zlib)
 ├── stego_engine.py                     # PRNG-LSB, DCT-QIM + RS-ECC, heatmap & benchmark engine
 ├── test_phase1.py                      # 18 unit tests inti (crypto, LSB, DCT, attacks)
-├── test_qa_suite.py                    # 21 QA & boundary tests (API, MIME, 14 attacks)
+├── test_qa_suite.py                    # 24 QA & boundary tests (API, MIME, 14 attacks)
 ├── test_security_and_ux.py             # 19 security, CSP, crypto v2 & Node DOM/XSS tests
 ├── templates/
 │   └── index.html                      # Web UI modern 100% CSP-clean & offline-ready
@@ -204,7 +208,7 @@ python test_phase1.py
 python test_qa_suite.py
 python test_security_and_ux.py
 ```
-Jika seluruh pengujian lolos, ketiga suite (**58 test cases** mencakup backend, kriptografi, keamanan web/CSP, dan JS DOM/XSS) akan melaporkan status `OK`.
+Jika seluruh pengujian lolos, ketiga suite (**61 test cases** mencakup backend, kriptografi, keamanan web/CSP, dan JS DOM/XSS) akan melaporkan status `OK`.
 
 ---
 
@@ -212,26 +216,20 @@ Jika seluruh pengujian lolos, ketiga suite (**58 test cases** mencakup backend, 
 
 Setelah server berjalan di `http://127.0.0.1:5000`, antarmuka web akan menampilkan **4 tab utama** yang dapat diklik:
 
-### Tab 1: Encode (Penyisipan Pesan)
-1. **Upload gambar cover** (drag-and-drop atau klik area upload). Format: PNG, JPG, BMP.
-2. **Ketik pesan rahasia** di kolom teks yang tersedia.
-3. **Pilih mode steganografi:**
-   - **LSB Spatial Mode** — kapasitas besar, namun rapuh terhadap kompresi.
-   - **Robust DCT+ECC Mode** — kapasitas lebih kecil, namun tahan serangan JPEG/blur/noise.
-4. **Isi Stego-Key / Password** (opsional). Jika diisi, pesan akan dienkripsi dengan AES-256-GCM sebelum disisipkan.
-5. Klik tombol **Encode & Embed**.
-6. Setelah selesai, hasil yang ditampilkan:
-   - **Stego-Image preview** (gambar yang sudah berisi pesan tersembunyi).
-   - **Metrik kualitas** (MSE, PSNR, SSIM) — membuktikan gambar masih terlihat identik.
-   - **Tombol Download Stego-PNG** — klik untuk mengunduh gambar stego.
-   - **Step-by-Step Bit Animator** — visualisasi 4 tahap proses penyisipan bit.
+### Tab 1: Sisipkan (Encode)
+1. **Unggah Cover Image** (*drag-and-drop* atau klik area unggah). Format: PNG, JPG, BMP, WebP (maksimal 32 MB / 8 MP).
+2. **Pilih Domain Penyisipan:**
+   - **PRNG-LSB** — kapasitas sangat besar, namun rapuh terhadap kompresi/editing.
+   - **Robust DCT+ECC** — kapasitas jauh lebih kecil (~1/80 dari LSB karena memakai blok DCT $8\times 8$, pengulangan header $7\times$, dan paritas Reed-Solomon), namun tahan serangan JPEG/blur/noise.
+   - Panel kapasitas akan langsung membandingkan kuota **LSB vs Robust** dan menampilkan kotak peringatan jika gambar polos atau payload terlalu besar untuk mode Robust.
+3. **Ketik pesan rahasia** dan **isi Stego-Key / Password** (opsional; mengaktifkan enkripsi AES-256-GCM + pengacakan posisi LSB).
+4. Klik **Sisipkan Pesan & Buat Stego-PNG**.
+5. Setelah selesai, amati metrik kualitas (MSE, PSNR, SSIM), slider perbandingan Cover vs Stego, **Peta Selisih 25×**, **Step-by-Step Bit Animator**, serta tombol **Uji Langsung Hasil Stego** ke tab lain dalam 1 klik.
 
-### Tab 2: Decode (Pengambilan Pesan)
-1. **Upload gambar stego-PNG** yang diunduh dari Tab Encode.
-2. **Pilih mode yang diperkirakan** dipakai saat Encode (LSB atau Robust).
-3. **Masukkan password yang sama** (jika saat Encode menggunakan password).
-4. Klik **Extract Secret Payload**.
-5. Pesan rahasia akan muncul beserta status verifikasi dan statistik ECC (jika mode Robust).
+### Tab 2: Ekstrak (Decode)
+1. **Unggah gambar Stego-PNG** (hindari file hasil kompresi ulang JPEG/WhatsApp).
+2. **Pilih mode** (atau biarkan sistem melakukan *Auto-Detect* antara LSB dan Robust) dan **masukkan Stego-Key** yang sama persis jika pesan terenkripsi.
+3. Klik **Ekstrak Pesan Rahasia** untuk menampilkan plaintext, status autentikasi AES-GCM, dan statistik koreksi Reed-Solomon.
 
 > **Penting:** Jika mode yang dipilih keliru, sistem otomatis mencoba mode lainnya (*auto-fallback*) dan menandai hasilnya lewat flag `auto_switched`. Namun **password harus tetap sama persis** dengan saat Encode: untuk payload terenkripsi, AES-256-GCM menolak dekripsi bila kuncinya salah; untuk payload *keyed-scatter*, kunci yang salah membaca bit pada posisi yang salah.
 
@@ -262,7 +260,7 @@ Aplikasi menyediakan RESTful API berbasis JSON dan Multipart Form:
 | Endpoint | Method | Parameter Input | Output Utama |
 |---|---|---|---|
 | `/` | `GET` | — | Halaman Web UI (`index.html`) |
-| `/api/capacity` | `POST` | `image` (File), `mode` (`lsb`/`robust`) | Resolusi citra, `capacity_bytes`, dan `crypto_overhead_bytes` (49 B) |
+| `/api/capacity` | `POST` | `image` (File), `mode` (`lsb`/`robust`) | Resolusi citra, `capacity_bytes`, `lsb_capacity_bytes`, `robust_capacity_bytes`, `is_uniform_color`, dan `crypto_overhead_bytes` (49 B) |
 | `/api/encode` | `POST` | `image` (File), `message` (Str), `key` (Str, opsional), `mode` (`lsb`/`robust`) | `stego_image_base64`, `heatmap_image_base64`, metrik, dan `animation_trace` |
 | `/api/decode` | `POST` | `image` (File), `key` (Str, opsional), `mode` (`lsb`/`robust`) | `extracted_message`, `mode_used`, `auto_switched`, status ECC & auth |
 | `/api/bitplanes` | `POST` | `image` (File), `channel` (`luma`/`r`/`g`/`b`) | Array 8 gambar base64 (*bitplane* 0 sampai 7) pada kanal terpilih |

@@ -374,6 +374,11 @@ def capacity_robust(img: np.ndarray) -> int:
     return max(0, max_payload)
 
 
+def is_uniform_color(img: np.ndarray) -> bool:
+    """Return True if all pixel values in *img* are identical (zero variance)."""
+    return int(np.ptp(img)) == 0
+
+
 def capacity_info(img: np.ndarray) -> Dict[str, Any]:
     """Return capacity details for both modes."""
     h, w = img.shape[:2]
@@ -442,6 +447,8 @@ def lsb_encode(
         plaintext_sample=plaintext_sample,
         encrypted=encrypted,
         compressed=compressed,
+        keyed_scatter=bool(seed_key),
+        total_embedded_bits=int(all_bits.size),
     )
 
     flat[all_pos] = (flat[all_pos] & 0xFE) | all_bits
@@ -626,12 +633,15 @@ def robust_encode(
         plaintext_sample=plaintext_sample,
         encrypted=encrypted,
         compressed=compressed,
+        total_embedded_bits=len(bitstream),
         dct_preview={
             "delta": DCT_EMBED_STRENGTH,
             "header_rep": HEADER_REP,
             "header_total_bits": HEADER_TOTAL_BITS,
             "rs_nsym": RS_NSYM,
             "rs_encoded_bytes": len(rs_encoded),
+            "num_blocks": num_bh * num_bw,
+            "total_embedded_bits": len(bitstream),
             "coeffs": dct_coeffs_preview,
         },
     )
@@ -639,8 +649,11 @@ def robust_encode(
     return stego, trace
 
 
-def _robust_extract_all_bits(stego: np.ndarray) -> np.ndarray:
-    """Return every QIM bit in raster coefficient order as a uint8 array."""
+def _robust_extract_all_bits(
+    stego: np.ndarray,
+    max_bits: Optional[int] = None,
+) -> np.ndarray:
+    """Return QIM bits in raster coefficient order up to *max_bits* (or all)."""
     img = stego.copy().astype(np.float64)
     h, w, _ = img.shape
     ycrcb = cv2.cvtColor(img.astype(np.uint8), cv2.COLOR_RGB2YCrCb).astype(np.float64)
@@ -648,14 +661,20 @@ def _robust_extract_all_bits(stego: np.ndarray) -> np.ndarray:
     num_bh = h // DCT_BLOCK
     num_bw = w // DCT_BLOCK
     nz = len(MID_FREQ_INDICES)
-    all_bits = np.empty(num_bh * num_bw * nz, dtype=np.uint8)
+    total_avail = num_bh * num_bw * nz
+    limit = min(total_avail, max_bits) if max_bits is not None else total_avail
+    all_bits = np.empty(limit, dtype=np.uint8)
     k = 0
     for brow in range(num_bh):
         for bcol in range(num_bw):
+            if k >= limit:
+                return all_bits
             r0, c0 = brow * DCT_BLOCK, bcol * DCT_BLOCK
             block = Y[r0:r0+DCT_BLOCK, c0:c0+DCT_BLOCK].copy()
             dct_block = dctn(block, type=2, norm="ortho")
             for (zr, zc) in MID_FREQ_INDICES:
+                if k >= limit:
+                    return all_bits
                 all_bits[k] = _qim_decode(dct_block[zr, zc], DCT_EMBED_STRENGTH)
                 k += 1
     return all_bits
@@ -685,7 +704,8 @@ def _robust_decode_with_meta(
     stego: np.ndarray,
     seed_key: Optional[str] = None,
 ) -> Tuple[bytes, Dict[str, Any], Dict[str, Any]]:
-    all_bits = _robust_extract_all_bits(stego)
+    h, w = stego.shape[:2]
+    total_avail_bits = (h // DCT_BLOCK) * (w // DCT_BLOCK) * len(MID_FREQ_INDICES)
 
     meta: Dict[str, Any] = {
         "valid_header": False,
@@ -698,11 +718,12 @@ def _robust_decode_with_meta(
         "detected": 0, "corrected": 0, "residual": 0, "success": True,
     }
 
-    if all_bits.size < HEADER_TOTAL_BITS:
+    if total_avail_bits < HEADER_TOTAL_BITS:
         raise ValueError("Image too small to contain a robust payload header.")
 
-    # --- Decode header with interleaved majority vote ---
-    header_bits = _deinterleave_majority(all_bits[:HEADER_TOTAL_BITS].tolist(), HEADER_REP)
+    # --- Decode header first (avoids scanning entire multi-MP image unnecessarily) ---
+    raw_header = _robust_extract_all_bits(stego, max_bits=HEADER_TOTAL_BITS)
+    header_bits = _deinterleave_majority(raw_header.tolist(), HEADER_REP)
     header_bytes = _bits_to_bytes(header_bits)[:ROBUST_HEADER_BYTES]
     parsed = _unpack_robust_header(header_bytes)
     if parsed is None:
@@ -739,7 +760,11 @@ def _robust_decode_with_meta(
         # Header is intact but the payload positions require the Stego-Key.
         return b"", ecc_stats, meta
 
-    positions = _robust_payload_positions(all_bits.size, rs_bit_count, seed_key if meta["keyed_scatter"] else None)
+    positions = _robust_payload_positions(
+        total_avail_bits, rs_bit_count, seed_key if meta["keyed_scatter"] else None
+    )
+    max_needed_bits = int(positions.max()) + 1 if positions.size else HEADER_TOTAL_BITS
+    all_bits = _robust_extract_all_bits(stego, max_bits=max_needed_bits)
     rs_bytes = _bits_to_bytes(all_bits[positions].tolist())
 
     try:
@@ -755,7 +780,15 @@ def _robust_decode_with_meta(
         meta["encrypted"] = decoded.startswith(security.V2_MAGIC)
         meta["length"] = len(decoded)
     except ReedSolomonError:
-        decoded = rs_bytes[:orig_len]
+        raw_chunks = []
+        offset = 0
+        remaining = orig_len
+        while remaining > 0 and offset < len(rs_bytes):
+            data_len = min(RS_DATA_K, remaining)
+            raw_chunks.append(rs_bytes[offset:offset + data_len])
+            offset += data_len + RS_NSYM
+            remaining -= data_len
+        decoded = b"".join(raw_chunks)
         ecc_stats["detected"] = -1
         ecc_stats["corrected"] = 0
         ecc_stats["residual"] = -1
@@ -791,6 +824,8 @@ def _build_trace(
     plaintext_sample: Optional[str] = None,
     encrypted: bool = False,
     compressed: bool = False,
+    keyed_scatter: bool = False,
+    total_embedded_bits: Optional[int] = None,
     dct_preview: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Construct animation data for the frontend visualiser."""
@@ -801,7 +836,9 @@ def _build_trace(
         sample_text = payload_bytes[:n_chars].decode("utf-8", errors="replace")
         sample_bits = bitstream[:n_chars * 8]
 
+    ciphertext_bits = _bytes_to_bits(payload_bytes[:n_chars]) if encrypted else []
     flat = cover.reshape(-1)
+    h, w = cover.shape[:2]
 
     original_pixels: List[Dict[str, Any]] = []
     modified_pixels: List[Dict[str, Any]] = []
@@ -815,6 +852,8 @@ def _build_trace(
     for idx_in_stream, flat_idx in enumerate(positions):
         flat_int = int(flat_idx)
         px_idx = flat_int // 3
+        row = px_idx // w
+        col = px_idx % w
         ch = ["R", "G", "B"][flat_int % 3]
         orig_val = int(flat[flat_int])
         bit = int(bitstream[idx_in_stream]) & 1
@@ -823,12 +862,16 @@ def _build_trace(
         mod_bin = format(mod_val, "08b")
         original_pixels.append({
             "pixel": px_idx,
+            "row": row,
+            "col": col,
             "channel": ch,
             "value": orig_val,
             "binary": orig_bin,
         })
         modified_pixels.append({
             "pixel": px_idx,
+            "row": row,
+            "col": col,
             "channel": ch,
             "orig_value": orig_val,
             "orig_binary": orig_bin,
@@ -842,8 +885,12 @@ def _build_trace(
         "mode": mode,
         "encrypted": encrypted,
         "compressed": compressed,
+        "keyed_scatter": keyed_scatter,
+        "payload_bytes_len": len(payload_bytes),
+        "total_embedded_bits": total_embedded_bits if total_embedded_bits is not None else len(bitstream),
         "sample_text": sample_text,
         "ciphertext_hex": payload_bytes[:16].hex() if encrypted else "",
+        "ciphertext_bits": ciphertext_bits,
         "sample_bits": sample_bits,
         "original_pixels": original_pixels,
         "modified_pixels": modified_pixels,
@@ -948,27 +995,44 @@ def attack_brightness(img: np.ndarray, delta: float) -> np.ndarray:
     return np.clip(img.astype(np.float64) + delta, 0, 255).astype(np.uint8)
 
 
-def attack_gaussian_noise(img: np.ndarray, sigma: float = 10.0) -> np.ndarray:
+def attack_gaussian_noise(
+    img: np.ndarray,
+    sigma: float = 10.0,
+    rng: Optional[np.random.Generator] = None,
+) -> np.ndarray:
     """Add Gaussian noise with standard deviation *sigma*."""
-    noise = np.random.normal(0, sigma, img.shape)
+    gen = rng if rng is not None else np.random.default_rng()
+    noise = gen.normal(0, sigma, img.shape)
     return np.clip(img.astype(np.float64) + noise, 0, 255).astype(np.uint8)
 
 
-def attack_sp_noise(img: np.ndarray, amount: float = 0.02) -> np.ndarray:
+def attack_sp_noise(
+    img: np.ndarray,
+    amount: float = 0.02,
+    rng: Optional[np.random.Generator] = None,
+) -> np.ndarray:
     """Salt & pepper noise. *amount* = fraction of pixels affected."""
     out = img.copy()
     h, w, c = out.shape
     n = int(h * w * amount)
-    coords_salt = (np.random.randint(0, h, n), np.random.randint(0, w, n))
+    if n <= 0:
+        return out
+    gen = rng if rng is not None else np.random.default_rng()
+    coords_salt = (gen.integers(0, h, size=n), gen.integers(0, w, size=n))
     out[coords_salt[0], coords_salt[1]] = 255
-    coords_pepper = (np.random.randint(0, h, n), np.random.randint(0, w, n))
+    coords_pepper = (gen.integers(0, h, size=n), gen.integers(0, w, size=n))
     out[coords_pepper[0], coords_pepper[1]] = 0
     return out
 
 
-def attack_speckle_noise(img: np.ndarray, var: float = 0.04) -> np.ndarray:
+def attack_speckle_noise(
+    img: np.ndarray,
+    var: float = 0.04,
+    rng: Optional[np.random.Generator] = None,
+) -> np.ndarray:
     """Multiplicative speckle noise."""
-    noise = np.random.randn(*img.shape) * np.sqrt(var)
+    gen = rng if rng is not None else np.random.default_rng()
+    noise = gen.standard_normal(img.shape) * np.sqrt(var)
     return np.clip(img.astype(np.float64) * (1 + noise), 0, 255).astype(np.uint8)
 
 
@@ -1067,7 +1131,12 @@ ATTACKS = {
 }
 
 
-def apply_attack(img: np.ndarray, attack_type: str, intensity: float) -> np.ndarray:
+def apply_attack(
+    img: np.ndarray,
+    attack_type: str,
+    intensity: float,
+    rng: Optional[np.random.Generator] = None,
+) -> np.ndarray:
     """Apply an attack and return the modified image."""
     fn = ATTACKS.get(attack_type)
     if fn is None:
@@ -1082,7 +1151,10 @@ def apply_attack(img: np.ndarray, attack_type: str, intensity: float) -> np.ndar
         "histogram_eq": (0, 10), "resize": (0.05, 2),
     }
     low, high = bounds[attack_type]
-    return fn(img, float(np.clip(float(intensity), low, high)))
+    clipped = float(np.clip(float(intensity), low, high))
+    if attack_type in {"gaussian_noise", "noise", "speckle"}:
+        return fn(img, clipped, rng=rng)
+    return fn(img, clipped)
 
 
 # ============================================================================
@@ -1221,6 +1293,7 @@ def decode(
             "encrypted": True,
             "status": "fail",
             "mode_used": used_mode,
+            "auto_switched": auto_switched,
             "error": decrypt_err or "Authentication failed: wrong password or tampered data.",
         }
 
@@ -1247,6 +1320,7 @@ def decode(
             "encrypted": False,
             "status": "fail",
             "mode_used": used_mode,
+            "auto_switched": auto_switched,
             "error": "Valid hidden payload not found in this image. Ensure you uploaded the lossless Stego-PNG.",
         }
 
@@ -1297,11 +1371,14 @@ def _measure_channel_ber(
     flat_ref = stego.reshape(-1)
     flat_att = attacked.reshape(-1)
     hdr_pos = _lsb_header_positions(flat_ref.size)
-    use_seed = seed_key if meta_lsb.get("keyed_scatter") else None
-    pay_pos = _lsb_payload_positions(
-        flat_ref.size, hdr_pos, int(meta_lsb["length"]) * 8, seed_key=use_seed
-    )
-    pos = np.concatenate([hdr_pos, pay_pos])
+    if meta_lsb.get("keyed_scatter") and not seed_key:
+        pos = hdr_pos
+    else:
+        use_seed = seed_key if meta_lsb.get("keyed_scatter") else None
+        pay_pos = _lsb_payload_positions(
+            flat_ref.size, hdr_pos, int(meta_lsb["length"]) * 8, seed_key=use_seed
+        )
+        pos = np.concatenate([hdr_pos, pay_pos])
     ref_bits = flat_ref[pos] & 1
     att_bits = flat_att[pos] & 1
     errors = int(np.count_nonzero(ref_bits != att_bits))
@@ -1315,12 +1392,13 @@ def run_attack(
     intensity: float,
     mode: str = "lsb",
     key: Optional[str] = None,
+    rng: Optional[np.random.Generator] = None,
 ) -> Dict[str, Any]:
     """Apply attack, then attempt extraction. Return results."""
     if mode not in {"lsb", "robust"}:
         raise ValueError("Mode must be 'lsb' or 'robust'.")
     stego = _img_from_file(stego_bytes)
-    attacked = apply_attack(stego, attack_type, intensity)
+    attacked = apply_attack(stego, attack_type, intensity, rng=rng)
 
     metrics = compute_metrics(stego, attacked)
     try:
@@ -1427,10 +1505,23 @@ def run_attack_benchmark(
     stego_lsb_bytes = base64.b64decode(enc_lsb["stego_image_base64"])
     stego_rob_bytes = base64.b64decode(enc_rob["stego_image_base64"])
 
-    seed_state = np.random.get_state()
-    att_lsb = run_attack(stego_lsb_bytes, attack_type, intensity, mode="lsb", key=key)
-    np.random.set_state(seed_state)
-    att_rob = run_attack(stego_rob_bytes, attack_type, intensity, mode="robust", key=key)
+    bench_seed = int.from_bytes(os.urandom(8), "big")
+    att_lsb = run_attack(
+        stego_lsb_bytes,
+        attack_type,
+        intensity,
+        mode="lsb",
+        key=key,
+        rng=np.random.default_rng(bench_seed),
+    )
+    att_rob = run_attack(
+        stego_rob_bytes,
+        attack_type,
+        intensity,
+        mode="robust",
+        key=key,
+        rng=np.random.default_rng(bench_seed),
+    )
 
     return {
         "attack_type": attack_type,

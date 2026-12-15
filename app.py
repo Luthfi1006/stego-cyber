@@ -159,15 +159,19 @@ def api_capacity():
         mode = _get_mode()
         img = engine._img_from_file(img_bytes)
         h, w = img.shape[:2]
-        if mode == "robust":
-            cap = engine.capacity_robust(img)
-        else:
-            cap = engine.capacity_lsb(img)
+        lsb_cap = engine.capacity_lsb(img)
+        robust_cap = engine.capacity_robust(img)
+        cap = robust_cap if mode == "robust" else lsb_cap
+        uniform = engine.is_uniform_color(img)
         return jsonify({
             "capacity_bytes": cap,
+            "lsb_capacity_bytes": lsb_cap,
+            "robust_capacity_bytes": robust_cap,
             "crypto_overhead_bytes": security.crypto_overhead_bytes(),
             "image_width": w,
             "image_height": h,
+            "total_pixels": w * h,
+            "is_uniform_color": uniform,
             "mode": mode,
         })
     except RequestEntityTooLarge:

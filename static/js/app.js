@@ -3,6 +3,17 @@
  * 100% CSP-compliant (script-src 'self', zero inline handlers, XSS-hardened).
  */
 
+const MAX_UPLOAD_BYTES = 32 * 1024 * 1024; // 32 MB limit (mirrors app.py)
+const MAX_IMAGE_PIXELS = 8_000_000;      // 8 MP limit (mirrors stego_engine.py)
+const MAX_MESSAGE_BYTES = 256 * 1024;    // 256 KB limit (mirrors app.py)
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/bmp',
+  'image/webp',
+]);
+
 const state = {
   activeTab: 'encode',
   labMode: 'single',
@@ -19,6 +30,14 @@ const state = {
   lastModifiedPixels: 0,
   lastModifiedPct: 0,
   maxCapacity: 0,
+  lsbCapacity: 0,
+  robustCapacity: 0,
+  benchRobustCapacity: null,
+  benchIsUniform: false,
+  isUniformColor: false,
+  imageWidth: 0,
+  imageHeight: 0,
+  lastCapacityError: '',
   cryptoOverheadBytes: 49,
   showingHeatmap: false,
   animStage: 1,
@@ -37,18 +56,50 @@ const state = {
 };
 
 const BITPLANE_META = [
-  { label: 'Bit 0 (LSB)', tag: 'Stego / Noise Plane', desc: 'Least Significant Bit (2^0). Contains pseudo-random noise and spatial LSB payload bits.' },
-  { label: 'Bit 1', tag: 'Sub-Visual Detail', desc: 'Second least significant bit (2^1). Fine sensor noise and subtle dithering.' },
-  { label: 'Bit 2', tag: 'Micro-Texture', desc: 'Bitplane 2 (2^2). High-frequency surface micro-textures.' },
-  { label: 'Bit 3', tag: 'Fine Gradient', desc: 'Bitplane 3 (2^3). Mid-level tonal transitions and local gradients.' },
-  { label: 'Bit 4', tag: 'Mid Shading', desc: 'Bitplane 4 (2^4). Recognizable regional shading and object boundaries.' },
-  { label: 'Bit 5', tag: 'Core Shapes', desc: 'Bitplane 5 (2^5). Dominant geometric forms and luminance regions.' },
-  { label: 'Bit 6', tag: 'Primary Edges', desc: 'Bitplane 6 (2^6). High-contrast structural edges and silhouettes.' },
-  { label: 'Bit 7 (MSB)', tag: 'Structural Contour', desc: 'Most Significant Bit (2^7). Carries 50%+ of total signal energy and macro structure.' },
+  {
+    label: 'Bit 0 (LSB)',
+    tag: 'Lapisan Stego / Noise',
+    desc: 'Least Significant Bit (2^0). Menyimpan detail acak dan menjadi tempat penyisipan bit pesan mode PRNG-LSB.',
+  },
+  {
+    label: 'Bit 1',
+    tag: 'Detail Sub-Visual',
+    desc: 'Bit ke-2 terendah (2^1). Berisi derau sensor kamera halus dan dithering yang nyaris tak terlihat.',
+  },
+  {
+    label: 'Bit 2',
+    tag: 'Tekstur Mikro',
+    desc: 'Bitplane 2 (2^2). Menangkap tekstur permukaan berfrekuensi tinggi.',
+  },
+  {
+    label: 'Bit 3',
+    tag: 'Gradasi Halus',
+    desc: 'Bitplane 3 (2^3). Transisi warna dan gradasi tonal tingkat menengah.',
+  },
+  {
+    label: 'Bit 4',
+    tag: 'Bayangan Menengah',
+    desc: 'Bitplane 4 (2^4). Mulai memperlihatkan bayangan wilayah dan batas objek.',
+  },
+  {
+    label: 'Bit 5',
+    tag: 'Bentuk Utama',
+    desc: 'Bitplane 5 (2^5). Bentuk geometris dominan dan wilayah pencahayaan.',
+  },
+  {
+    label: 'Bit 6',
+    tag: 'Tepi Objek Primer',
+    desc: 'Bitplane 6 (2^6). Kontur tepi berkontras tinggi dan siluet objek.',
+  },
+  {
+    label: 'Bit 7 (MSB)',
+    tag: 'Struktur Utama Gambar',
+    desc: 'Most Significant Bit (2^7). Membawa >50% energi sinyal dan struktur visual utama gambar.',
+  },
 ];
 
 // ---------------------------------------------------------------------------
-//  Security & Encoding Helpers
+//  Security, Formatting & Inline Alert Helpers
 // ---------------------------------------------------------------------------
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -60,10 +111,73 @@ function escapeHtml(s) {
   }[ch]));
 }
 
+function formatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  if (n >= 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${n} B`;
+}
+
 function refreshIcons() {
   if (typeof window !== 'undefined' && window.lucide && typeof window.lucide.createIcons === 'function') {
     window.lucide.createIcons();
   }
+}
+
+function setInlineAlert(boxId, level, title, message) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  if (!message) {
+    box.className = 'hidden rounded-xl p-3 text-xs font-mono border space-y-1';
+    box.innerHTML = '';
+    return;
+  }
+
+  const palette = {
+    error: 'border-rose-500/50 bg-rose-950/50 text-rose-200',
+    warning: 'border-amber-500/50 bg-amber-950/40 text-amber-200',
+    info: 'border-cyan-500/40 bg-cyan-950/35 text-cyan-200',
+  };
+  const titleColor = {
+    error: 'text-rose-300',
+    warning: 'text-amber-300',
+    info: 'text-cyan-300',
+  };
+
+  const cls = palette[level] || palette.warning;
+  const tCls = titleColor[level] || titleColor.warning;
+  box.className = `rounded-xl p-3 text-xs font-mono border space-y-1 ${cls}`;
+  box.innerHTML = `
+    <p class="font-bold ${tCls}">${escapeHtml(title)}</p>
+    <p class="leading-relaxed opacity-95">${escapeHtml(message)}</p>
+  `;
+}
+
+function clearInlineAlert(boxId) {
+  setInlineAlert(boxId, 'info', '', '');
+}
+
+function validateImageFileBeforeRead(file, alertBoxId, contextLabel = 'Gambar') {
+  if (!file) return false;
+  if (typeof file.size === 'number' && file.size === 0) {
+    const msg = `${contextLabel} kosong (0 byte). Pilih file gambar yang valid.`;
+    setInlineAlert(alertBoxId, 'error', 'File Kosong', msg);
+    showToast(msg, 'error', 'File Tidak Valid');
+    return false;
+  }
+  if (typeof file.size === 'number' && file.size > MAX_UPLOAD_BYTES) {
+    const msg = `${contextLabel} terlalu besar (${formatBytes(file.size)}). Batas maksimal unggahan adalah 32 MB. Kompres atau perkecil resolusi gambar terlebih dahulu.`;
+    setInlineAlert(alertBoxId, 'error', 'Ukuran File Melebihi Batas 32 MB', msg);
+    showToast(msg, 'error', 'File Terlalu Besar (>32 MB)');
+    return false;
+  }
+  if (file.type && !ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+    const msg = `Format file "${file.type}" tidak didukung. Gunakan PNG, JPEG, BMP, atau WebP.`;
+    setInlineAlert(alertBoxId, 'error', 'Format File Tidak Didukung', msg);
+    showToast(msg, 'error', 'Format Tidak Didukung');
+    return false;
+  }
+  return true;
 }
 
 function base64ToUint8Array(b64) {
@@ -126,28 +240,28 @@ function showToast(message, type = 'info', title = '') {
       bg: 'bg-slate-950/95',
       text: 'text-cyan-300',
       icon: 'info',
-      defaultTitle: 'System Notice',
+      defaultTitle: 'Info Sistem',
     },
     success: {
       border: 'border-emerald-500/50',
       bg: 'bg-slate-950/95',
       text: 'text-emerald-300',
       icon: 'check-circle-2',
-      defaultTitle: 'Operation Successful',
+      defaultTitle: 'Berhasil',
     },
     warning: {
       border: 'border-amber-500/50',
       bg: 'bg-slate-950/95',
       text: 'text-amber-300',
       icon: 'alert-triangle',
-      defaultTitle: 'Warning',
+      defaultTitle: 'Peringatan',
     },
     error: {
       border: 'border-rose-500/60',
       bg: 'bg-slate-950/95',
       text: 'text-rose-300',
       icon: 'shield-alert',
-      defaultTitle: 'Security / Engine Alert',
+      defaultTitle: 'Error / Peringatan Keamanan',
     },
   };
   const cfg = styles[type] || styles.info;
@@ -163,7 +277,7 @@ function showToast(message, type = 'info', title = '') {
         <p class="text-slate-300 break-words leading-relaxed">${escapeHtml(message)}</p>
       </div>
     </div>
-    <button type="button" data-toast-close="1" class="text-slate-500 hover:text-slate-200 transition-colors shrink-0" aria-label="Dismiss notification">
+    <button type="button" data-toast-close="1" class="text-slate-500 hover:text-slate-200 transition-colors shrink-0" aria-label="Tutup notifikasi">
       <i data-lucide="x" class="w-3.5 h-3.5"></i>
     </button>
   `;
@@ -176,7 +290,7 @@ function showToast(message, type = 'info', title = '') {
 
   container.appendChild(toast);
   refreshIcons();
-  setTimeout(removeToast, 4500);
+  setTimeout(removeToast, 5000);
 }
 
 // ---------------------------------------------------------------------------
@@ -249,7 +363,8 @@ function switchLabMode(mode) {
     }
   }
 
-  // Convenience: pre-populate benchmark cover from encodeFile if not yet loaded
+  clearInlineAlert('attack-alert-box');
+
   if (isBench && !state.benchFile && state.encodeFile) {
     handleBenchFile(state.encodeFile);
     const encMsg = document.getElementById('encode-message');
@@ -257,6 +372,8 @@ function switchLabMode(mode) {
     if (encMsg && benchMsg && encMsg.value.trim()) {
       benchMsg.value = encMsg.value;
     }
+  } else if (isBench && state.benchFile) {
+    validateBenchPayloadBudget();
   }
 }
 
@@ -302,19 +419,19 @@ function updateKeyStrengthUI() {
   const pct = Math.min(100, Math.round((bits / 96) * 100));
   bar.style.width = `${pct}%`;
 
-  let tier = 'Weak';
+  let tier = 'Lemah (Weak)';
   let colorText = 'text-rose-400 font-bold';
   let colorBar = 'bg-rose-500';
   if (bits >= 80) {
-    tier = 'Military-Grade';
+    tier = 'Sangat Kuat (Military-Grade)';
     colorText = 'text-emerald-400 font-bold';
     colorBar = 'bg-emerald-400';
   } else if (bits >= 56) {
-    tier = 'Strong';
+    tier = 'Kuat (Strong)';
     colorText = 'text-cyan-400 font-bold';
     colorBar = 'bg-cyan-400';
   } else if (bits >= 36) {
-    tier = 'Moderate';
+    tier = 'Sedang (Moderate)';
     colorText = 'text-amber-400 font-bold';
     colorBar = 'bg-amber-400';
   }
@@ -365,7 +482,15 @@ function setupDropzone(dropzoneId, inputId, onFileSelected) {
 //  Encode Dropzone & Capacity
 // ---------------------------------------------------------------------------
 function handleEncodeFile(file) {
+  clearInlineAlert('encode-alert-box');
+  if (!validateImageFileBeforeRead(file, 'encode-alert-box', 'Cover Image')) {
+    const inputEl = document.getElementById('encode-image-input');
+    if (inputEl) inputEl.value = '';
+    return;
+  }
+
   state.encodeFile = file;
+  state.lastCapacityError = '';
   const reader = new FileReader();
   reader.onload = (e) => {
     if (state.encodeFile !== file) return;
@@ -376,15 +501,25 @@ function handleEncodeFile(file) {
     if (promptEl) promptEl.classList.add('hidden');
     if (previewEl) previewEl.classList.remove('hidden');
     if (previewImg) previewImg.src = e.target.result;
-    if (previewName) previewName.textContent = file.name;
+    if (previewName) previewName.textContent = `${file.name} (${formatBytes(file.size)})`;
 
     const img = new Image();
     img.onload = () => {
       if (state.encodeFile !== file) return;
+      state.imageWidth = img.width;
+      state.imageHeight = img.height;
+      const totalPx = img.width * img.height;
       const dimsEl = document.getElementById('encode-preview-dims');
       const coverView = document.getElementById('img-cover-view');
-      if (dimsEl) dimsEl.textContent = `${img.width} x ${img.height} px`;
+      if (dimsEl) dimsEl.textContent = `${img.width} x ${img.height} px • ${(totalPx / 1_000_000).toFixed(2)} MP`;
       if (coverView) coverView.src = e.target.result;
+
+      if (totalPx > MAX_IMAGE_PIXELS) {
+        const msg = `Dimensi gambar terlalu besar (${img.width} x ${img.height} px = ${(totalPx / 1_000_000).toFixed(2)} MP). Batas keamanan server maksimal 8.00 MP (8.000.000 piksel).`;
+        state.lastCapacityError = msg;
+        setInlineAlert('encode-alert-box', 'error', 'Resolusi Gambar Terlalu Besar (>8 MP)', msg);
+        showToast(msg, 'error', 'Dimensi Melebihi Batas');
+      }
     };
     img.src = e.target.result;
     updateCapacity();
@@ -396,12 +531,19 @@ function clearEncodeImage(e) {
   if (e && e.stopPropagation) e.stopPropagation();
   state.encodeFile = null;
   state.maxCapacity = 0;
+  state.lsbCapacity = 0;
+  state.robustCapacity = 0;
+  state.isUniformColor = false;
+  state.imageWidth = 0;
+  state.imageHeight = 0;
+  state.lastCapacityError = '';
   const promptEl = document.getElementById('encode-dropzone-prompt');
   const previewEl = document.getElementById('encode-dropzone-preview');
   const inputEl = document.getElementById('encode-image-input');
   if (promptEl) promptEl.classList.remove('hidden');
   if (previewEl) previewEl.classList.add('hidden');
   if (inputEl) inputEl.value = '';
+  clearInlineAlert('encode-alert-box');
   updateCapacityUI();
 }
 
@@ -414,6 +556,7 @@ async function updateCapacity() {
   const file = state.encodeFile;
   const mode = getEncodeMode();
   state.maxCapacity = 0;
+  state.lastCapacityError = '';
   updateCapacityUI();
   if (!file) return;
 
@@ -425,17 +568,27 @@ async function updateCapacity() {
     const data = await res.json();
     if (state.encodeFile !== file || getEncodeMode() !== mode) return;
     if (!res.ok || data.error) {
-      showToast(data.error || 'Unable to calculate image capacity.', 'error', 'Capacity Check Failed');
+      state.lastCapacityError = data.error || 'Gagal menghitung kapasitas gambar.';
+      setInlineAlert('encode-alert-box', 'error', 'Validasi Gambar Gagal', state.lastCapacityError);
+      showToast(state.lastCapacityError, 'error', 'Cek Kapasitas Gagal');
+      updateCapacityUI();
       return;
     }
     state.maxCapacity = data.capacity_bytes || 0;
+    state.lsbCapacity = data.lsb_capacity_bytes ?? state.maxCapacity;
+    state.robustCapacity = data.robust_capacity_bytes ?? (mode === 'robust' ? state.maxCapacity : 0);
+    state.isUniformColor = Boolean(data.is_uniform_color);
+    state.imageWidth = data.image_width || state.imageWidth;
+    state.imageHeight = data.image_height || state.imageHeight;
     if (typeof data.crypto_overhead_bytes === 'number') {
       state.cryptoOverheadBytes = data.crypto_overhead_bytes;
     }
     updateCapacityUI();
   } catch (err) {
     if (state.encodeFile !== file || getEncodeMode() !== mode) return;
-    showToast(`Failed to query capacity: ${err.message}`, 'error');
+    state.lastCapacityError = `Gagal menghubungi server kapasitas: ${err.message}`;
+    setInlineAlert('encode-alert-box', 'error', 'Koneksi Gagal', state.lastCapacityError);
+    showToast(state.lastCapacityError, 'error');
   }
 }
 
@@ -445,7 +598,9 @@ function updateCapacityUI() {
   const labelEl = document.getElementById('capacity-label');
   const bar = document.getElementById('capacity-bar');
   const noteEl = document.getElementById('capacity-overhead-note');
+  const compareEl = document.getElementById('capacity-mode-compare');
 
+  const mode = getEncodeMode();
   const rawText = msgEl ? msgEl.value || '' : '';
   const rawBytes = new TextEncoder().encode(rawText).length;
   const hasKey = Boolean(keyEl && keyEl.value);
@@ -475,15 +630,92 @@ function updateCapacityUI() {
   if (noteEl) {
     if (cap > 0 && totalBytes > cap) {
       noteEl.className = 'text-[10px] font-mono text-rose-400 font-bold';
-      noteEl.textContent = `Capacity exceeded by ${totalBytes - cap} B! Shorten message or switch to PRNG-LSB.`;
+      noteEl.textContent = `Kapasitas terlampaui ${totalBytes - cap} B! Ringkas pesan atau pindah ke PRNG-LSB.`;
     } else if (hasKey) {
       noteEl.className = 'text-[10px] font-mono text-cyan-300';
-      noteEl.textContent = `Payload: ${rawBytes}B UTF-8 + ${overhead}B AES-256-GCM v2 envelope (pre-compression budget).`;
+      noteEl.textContent = `Payload: ${rawBytes}B UTF-8 + ${overhead}B AES-256-GCM v2 envelope (estimasi sebelum kompresi).`;
     } else {
       noteEl.className = 'text-[10px] font-mono text-slate-400';
-      noteEl.textContent = 'Raw UTF-8 mode (0B crypto envelope). Add Stego-Key to enable AES-256-GCM.';
+      noteEl.textContent = 'Mode UTF-8 mentah (0B crypto envelope). Isi Stego-Key untuk enkripsi AES-256-GCM.';
     }
   }
+
+  if (compareEl) {
+    if (state.encodeFile && (state.lsbCapacity > 0 || state.robustCapacity > 0)) {
+      compareEl.classList.remove('hidden');
+      compareEl.textContent = `Perbandingan Cover Ini: PRNG-LSB = ${formatBytes(state.lsbCapacity)} (${state.lsbCapacity.toLocaleString()} B) | Robust DCT+ECC = ${formatBytes(state.robustCapacity)} (${state.robustCapacity.toLocaleString()} B)`;
+    } else {
+      compareEl.classList.add('hidden');
+      compareEl.textContent = '';
+    }
+  }
+
+  // Update persistent validation alert for Encode tab
+  if (state.lastCapacityError) {
+    setInlineAlert('encode-alert-box', 'error', 'Batas Gambar Terlampaui', state.lastCapacityError);
+    return;
+  }
+
+  if (rawBytes > MAX_MESSAGE_BYTES) {
+    setInlineAlert(
+      'encode-alert-box',
+      'error',
+      'Pesan Terlalu Panjang (>256 KB)',
+      `Panjang pesan ${formatBytes(rawBytes)} melebihi batas maksimal server (256 KB).`
+    );
+    return;
+  }
+
+  if (state.encodeFile) {
+    if (mode === 'robust' && state.isUniformColor) {
+      setInlineAlert(
+        'encode-alert-box',
+        'error',
+        'Gambar Polos Tidak Didukung Mode Robust',
+        'Semua piksel gambar ini berwarna seragam (varians = 0). Mode Robust DCT+QIM membutuhkan tekstur/variasi piksel. Gunakan gambar foto bertekstur atau pindah ke mode PRNG-LSB.'
+      );
+      return;
+    }
+    if (mode === 'robust' && cap <= 0) {
+      setInlineAlert(
+        'encode-alert-box',
+        'error',
+        'Resolusi Gambar Terlalu Kecil untuk Mode Robust',
+        'Mode Robust memerlukan blok DCT 8x8 yang cukup untuk menampung header 448-bit dan paritas Reed-Solomon. Gunakan gambar beresolusi lebih besar (minimal >= 128x128 px) atau pindah ke PRNG-LSB.'
+      );
+      return;
+    }
+    if (cap > 0 && totalBytes > cap) {
+      const overBy = totalBytes - cap;
+      if (mode === 'robust' && state.lsbCapacity >= totalBytes) {
+        setInlineAlert(
+          'encode-alert-box',
+          'warning',
+          'Payload Terlalu Besar untuk Mode Robust DCT+ECC',
+          `Total payload (${totalBytes} B${hasKey ? ', termasuk +49B enkripsi AES' : ''}) melebihi kapasitas Robust gambar ini (${cap} B, selisih ${overBy} B). Mode Robust kapasitasnya jauh lebih kecil karena pengulangan header 7x & paritas Reed-Solomon. Ringkas pesan, gunakan gambar lebih besar, atau pindah ke PRNG-LSB (muat s/d ${state.lsbCapacity.toLocaleString()} B).`
+        );
+      } else {
+        setInlineAlert(
+          'encode-alert-box',
+          'warning',
+          'Payload Melebihi Kapasitas Gambar',
+          `Total payload (${totalBytes} B) melebihi kapasitas maksimal mode ${mode.toUpperCase()} (${cap} B, kelebihan ${overBy} B). Ringkas pesan atau unggah gambar dengan resolusi lebih besar.`
+        );
+      }
+      return;
+    }
+    if (mode === 'robust' && hasKey && cap > 0 && cap <= overhead + 16) {
+      setInlineAlert(
+        'encode-alert-box',
+        'info',
+        'Ruang Sisa Robust Sangat Terbatas',
+        `Kapasitas Robust gambar ini ${cap} B. Karena Stego-Key memakai 49 B amplop AES-256-GCM, sisa ruang efektif tinggal ~${Math.max(0, cap - overhead)} B.`
+      );
+      return;
+    }
+  }
+
+  clearInlineAlert('encode-alert-box');
 }
 
 function handleMessageInput() {
@@ -491,7 +723,7 @@ function handleMessageInput() {
   const countEl = document.getElementById('message-char-count');
   const msg = msgEl ? msgEl.value : '';
   const byteLen = new TextEncoder().encode(msg).length;
-  if (countEl) countEl.textContent = `${msg.length} chars (${byteLen} B)`;
+  if (countEl) countEl.textContent = `${msg.length} karakter (${byteLen} B)`;
   updateCapacityUI();
 }
 
@@ -499,10 +731,18 @@ function handleKeyInput() {
   updateKeyStrengthUI();
   updateCapacityUI();
 }
+
 // ---------------------------------------------------------------------------
 //  Decode, Attack & Benchmark Dropzones
 // ---------------------------------------------------------------------------
 function handleDecodeFile(file) {
+  clearInlineAlert('decode-alert-box');
+  if (!validateImageFileBeforeRead(file, 'decode-alert-box', 'Stego-Image')) {
+    const inputEl = document.getElementById('decode-image-input');
+    if (inputEl) inputEl.value = '';
+    return;
+  }
+
   state.decodeFile = file;
   const reader = new FileReader();
   reader.onload = (e) => {
@@ -514,7 +754,16 @@ function handleDecodeFile(file) {
     if (promptEl) promptEl.classList.add('hidden');
     if (previewEl) previewEl.classList.remove('hidden');
     if (previewImg) previewImg.src = e.target.result;
-    if (previewName) previewName.textContent = file.name;
+    if (previewName) previewName.textContent = `${file.name} (${formatBytes(file.size)})`;
+
+    if (/\.(jpe?g|webp)$/i.test(file.name || '')) {
+      setInlineAlert(
+        'decode-alert-box',
+        'warning',
+        'Peringatan Format Lossy (.JPG / .WebP)',
+        'File JPEG/WebP menggunakan kompresi lossy yang dapat merusak bit LSB. Pastikan file yang diunggah adalah PNG lossless atau gunakan Mode Robust.'
+      );
+    }
   };
   reader.readAsDataURL(file);
 }
@@ -528,9 +777,17 @@ function clearDecodeImage(e) {
   if (promptEl) promptEl.classList.remove('hidden');
   if (previewEl) previewEl.classList.add('hidden');
   if (inputEl) inputEl.value = '';
+  clearInlineAlert('decode-alert-box');
 }
 
 function handleAttackFile(file) {
+  clearInlineAlert('attack-alert-box');
+  if (!validateImageFileBeforeRead(file, 'attack-alert-box', 'Target Stego-Image')) {
+    const inputEl = document.getElementById('attack-image-input');
+    if (inputEl) inputEl.value = '';
+    return;
+  }
+
   state.attackFile = file;
   const reader = new FileReader();
   reader.onload = (e) => {
@@ -542,7 +799,7 @@ function handleAttackFile(file) {
     if (promptEl) promptEl.classList.add('hidden');
     if (previewEl) previewEl.classList.remove('hidden');
     if (previewImg) previewImg.src = e.target.result;
-    if (previewName) previewName.textContent = file.name;
+    if (previewName) previewName.textContent = `${file.name} (${formatBytes(file.size)})`;
   };
   reader.readAsDataURL(file);
 }
@@ -556,10 +813,20 @@ function clearAttackImage(e) {
   if (promptEl) promptEl.classList.remove('hidden');
   if (previewEl) previewEl.classList.add('hidden');
   if (inputEl) inputEl.value = '';
+  clearInlineAlert('attack-alert-box');
 }
 
 function handleBenchFile(file) {
+  clearInlineAlert('attack-alert-box');
+  if (!validateImageFileBeforeRead(file, 'attack-alert-box', 'Cover Arena')) {
+    const inputEl = document.getElementById('bench-image-input');
+    if (inputEl) inputEl.value = '';
+    return;
+  }
+
   state.benchFile = file;
+  state.benchRobustCapacity = null;
+  state.benchIsUniform = false;
   const reader = new FileReader();
   reader.onload = (e) => {
     if (state.benchFile !== file) return;
@@ -570,40 +837,104 @@ function handleBenchFile(file) {
     if (promptEl) promptEl.classList.add('hidden');
     if (previewEl) previewEl.classList.remove('hidden');
     if (previewImg) previewImg.src = e.target.result;
-    if (previewName) previewName.textContent = file.name;
+    if (previewName) previewName.textContent = `${file.name} (${formatBytes(file.size)})`;
+    checkBenchCapacity(file);
   };
   reader.readAsDataURL(file);
+}
+
+async function checkBenchCapacity(file) {
+  if (!file || typeof fetch !== 'function') return;
+  const form = new FormData();
+  form.append('image', file);
+  form.append('mode', 'robust');
+  try {
+    const res = await fetch('/api/capacity', { method: 'POST', body: form });
+    const data = await res.json();
+    if (state.benchFile !== file) return;
+    if (!res.ok || data.error) {
+      setInlineAlert('attack-alert-box', 'error', 'Cover Arena Tidak Valid', data.error || 'Gambar tidak dapat diproses.');
+      return;
+    }
+    state.benchRobustCapacity = data.robust_capacity_bytes ?? data.capacity_bytes ?? 0;
+    state.benchIsUniform = Boolean(data.is_uniform_color);
+    validateBenchPayloadBudget();
+  } catch (_err) {
+    // Ignore transient network errors during background precheck
+  }
+}
+
+function validateBenchPayloadBudget() {
+  if (state.labMode !== 'benchmark' || !state.benchFile) return true;
+  if (state.benchIsUniform) {
+    setInlineAlert(
+      'attack-alert-box',
+      'error',
+      'Cover Polos Tidak Didukung Arena Robust',
+      'Arena menguji LSB vs Robust DCT sekaligus. Gambar polos tidak kompatibel dengan Mode Robust. Pilih foto/gambar bertekstur.'
+    );
+    return false;
+  }
+  const msg = document.getElementById('bench-message')?.value || '';
+  const key = document.getElementById('bench-key')?.value || '';
+  const rawBytes = new TextEncoder().encode(msg).length;
+  const overhead = key ? (state.cryptoOverheadBytes || 49) : 0;
+  const totalBytes = rawBytes + overhead;
+
+  if (state.benchRobustCapacity !== null && state.benchRobustCapacity <= 0) {
+    setInlineAlert(
+      'attack-alert-box',
+      'error',
+      'Resolusi Gambar Terlalu Kecil untuk Arena Robust',
+      'Gambar cover terlalu kecil untuk menampung header Robust DCT (448-bit) + Reed-Solomon. Gunakan gambar lebih besar (>= 128x128 px).'
+    );
+    return false;
+  }
+  if (state.benchRobustCapacity !== null && totalBytes > state.benchRobustCapacity) {
+    setInlineAlert(
+      'attack-alert-box',
+      'warning',
+      'Pesan Uji Terlalu Besar untuk Robust DCT di Arena',
+      `Estimasi payload (${totalBytes} B) melebihi kapasitas Robust cover ini (${state.benchRobustCapacity} B). Ringkas pesan uji atau gunakan gambar lebih besar.`
+    );
+    return false;
+  }
+  clearInlineAlert('attack-alert-box');
+  return true;
 }
 
 function clearBenchFile(e) {
   if (e && e.stopPropagation) e.stopPropagation();
   state.benchFile = null;
+  state.benchRobustCapacity = null;
+  state.benchIsUniform = false;
   const promptEl = document.getElementById('bench-dropzone-prompt');
   const previewEl = document.getElementById('bench-dropzone-preview');
   const inputEl = document.getElementById('bench-image-input');
   if (promptEl) promptEl.classList.remove('hidden');
   if (previewEl) previewEl.classList.add('hidden');
   if (inputEl) inputEl.value = '';
+  clearInlineAlert('attack-alert-box');
 }
 
 // ---------------------------------------------------------------------------
 //  Attack Slider Configuration
 // ---------------------------------------------------------------------------
 const ATTACK_CONFIGS = {
-  brightness: { min: -50, max: 50, step: 1, val: 10, label: 'Brightness Delta:', toEngine: (v) => v },
-  gaussian_noise: { min: 0, max: 30, step: 1, val: 5, label: 'Noise Sigma:', toEngine: (v) => v },
-  noise: { min: 0, max: 20, step: 1, val: 2, label: 'Impulse Noise:', toEngine: (v) => v / 100 },
-  speckle: { min: 0, max: 20, step: 1, val: 4, label: 'Speckle Variance:', toEngine: (v) => v / 100 },
-  gaussian_blur: { min: 0, max: 5, step: 0.1, val: 0.6, label: 'Blur Sigma:', toEngine: (v) => v },
-  blur: { min: 0, max: 5, step: 0.1, val: 0.6, label: 'Blur Sigma:', toEngine: (v) => v },
-  median_blur: { min: 3, max: 15, step: 2, val: 3, label: 'Median Kernel:', toEngine: (v) => v },
-  sharpen: { min: 0, max: 3, step: 0.1, val: 1, label: 'Sharpen Amount:', toEngine: (v) => v },
+  brightness: { min: -50, max: 50, step: 1, val: 10, label: 'Delta Kecerahan:', toEngine: (v) => v },
+  gaussian_noise: { min: 0, max: 30, step: 1, val: 5, label: 'Sigma Noise:', toEngine: (v) => v },
+  noise: { min: 0, max: 20, step: 1, val: 2, label: 'Kepadatan Salt & Pepper:', toEngine: (v) => v / 100 },
+  speckle: { min: 0, max: 20, step: 1, val: 4, label: 'Varians Speckle:', toEngine: (v) => v / 100 },
+  gaussian_blur: { min: 0, max: 5, step: 0.1, val: 0.6, label: 'Sigma Blur:', toEngine: (v) => v },
+  blur: { min: 0, max: 5, step: 0.1, val: 0.6, label: 'Sigma Blur:', toEngine: (v) => v },
+  median_blur: { min: 3, max: 15, step: 2, val: 3, label: 'Kernel Median:', toEngine: (v) => v },
+  sharpen: { min: 0, max: 3, step: 0.1, val: 1, label: 'Kekuatan Sharpen:', toEngine: (v) => v },
   jpeg: { min: 10, max: 95, step: 1, val: 75, label: 'JPEG Quality:', toEngine: (v) => v },
-  rotate: { min: -45, max: 45, step: 1, val: 5, label: 'Rotation Angle:', toEngine: (v) => v },
-  crop: { min: 1, max: 40, step: 1, val: 10, label: 'Crop Edge:', toEngine: (v) => v / 100 },
-  contrast: { min: 50, max: 200, step: 1, val: 120, label: 'Contrast Factor:', toEngine: (v) => v / 100 },
-  histogram_eq: { min: 0, max: 1, step: 1, val: 0, label: 'No Parameter:', toEngine: (v) => v },
-  resize: { min: 10, max: 100, step: 1, val: 80, label: 'Scale:', toEngine: (v) => v / 100 },
+  rotate: { min: -45, max: 45, step: 1, val: 5, label: 'Sudut Rotasi (°):', toEngine: (v) => v },
+  crop: { min: 1, max: 40, step: 1, val: 10, label: 'Potong Tepi:', toEngine: (v) => v / 100 },
+  contrast: { min: 50, max: 200, step: 1, val: 120, label: 'Faktor Kontras:', toEngine: (v) => v / 100 },
+  histogram_eq: { min: 0, max: 1, step: 1, val: 0, label: 'Tanpa Parameter:', toEngine: (v) => v },
+  resize: { min: 10, max: 100, step: 1, val: 80, label: 'Skala Resize:', toEngine: (v) => v / 100 },
 };
 
 function getAttackConfig(type) {
@@ -653,13 +984,46 @@ function updateAttackIntensityDisplay() {
 // ---------------------------------------------------------------------------
 async function submitEncode() {
   if (!state.encodeFile) {
-    showToast('Please select a cover image first.', 'warning', 'Missing Cover Image');
+    const msg = 'Pilih Cover Image terlebih dahulu sebelum menyisipkan pesan.';
+    setInlineAlert('encode-alert-box', 'warning', 'Cover Image Belum Dipilih', msg);
+    showToast(msg, 'warning', 'Cover Image Kosong');
     return;
   }
   const messageEl = document.getElementById('encode-message');
   const message = messageEl ? messageEl.value : '';
   if (!message) {
-    showToast('Please enter a secret message.', 'warning', 'Missing Payload');
+    const msg = 'Tulis pesan rahasia yang ingin disisipkan terlebih dahulu.';
+    setInlineAlert('encode-alert-box', 'warning', 'Pesan Masih Kosong', msg);
+    showToast(msg, 'warning', 'Pesan Kosong');
+    return;
+  }
+  if (state.lastCapacityError) {
+    showToast(state.lastCapacityError, 'error', 'Gambar Tidak Memenuhi Syarat');
+    return;
+  }
+
+  const mode = getEncodeMode();
+  const keyVal = document.getElementById('encode-key')?.value || '';
+  const rawBytes = new TextEncoder().encode(message).length;
+  const totalBytes = rawBytes + (keyVal ? (state.cryptoOverheadBytes || 49) : 0);
+
+  if (rawBytes > MAX_MESSAGE_BYTES) {
+    const msg = `Pesan terlalu panjang (${formatBytes(rawBytes)}). Batas maksimal adalah 256 KB.`;
+    setInlineAlert('encode-alert-box', 'error', 'Pesan Melebihi Batas 256 KB', msg);
+    showToast(msg, 'error', 'Payload Terlalu Besar');
+    return;
+  }
+  if (mode === 'robust' && state.isUniformColor) {
+    const msg = 'Gambar polos (satu warna) tidak dapat diproses di Mode Robust DCT. Gunakan foto bertekstur atau pindah ke PRNG-LSB.';
+    setInlineAlert('encode-alert-box', 'error', 'Gambar Polos Ditolak', msg);
+    showToast(msg, 'error', 'Mode Robust Tidak Kompatibel');
+    return;
+  }
+  if (state.maxCapacity > 0 && totalBytes > state.maxCapacity && !keyVal) {
+    // Unencrypted payload has exact size (no deflate compression), so it definitely will not fit
+    const msg = `Pesan (${totalBytes} B) melebihi kapasitas mode ${mode.toUpperCase()} (${state.maxCapacity} B). Ringkas pesan atau ganti mode/gambar.`;
+    setInlineAlert('encode-alert-box', 'error', 'Kapasitas Tidak Cukup', msg);
+    showToast(msg, 'error', 'Kapasitas Terlampaui');
     return;
   }
 
@@ -667,26 +1031,31 @@ async function submitEncode() {
   const originalHtml = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<span class="animate-pulse">Processing...</span>';
+    btn.innerHTML = '<span class="animate-pulse">Memproses Penyisipan...</span>';
   }
 
   const form = new FormData();
   form.append('image', state.encodeFile);
   form.append('message', message);
-  form.append('key', document.getElementById('encode-key')?.value || '');
-  form.append('mode', getEncodeMode());
+  form.append('key', keyVal);
+  form.append('mode', mode);
 
   try {
     const res = await fetch('/api/encode', { method: 'POST', body: form });
     const data = await res.json();
     if (!res.ok || data.error) {
-      showToast(data.error || `Request failed (${res.status}).`, 'error', 'Encode Failed');
+      const errMsg = data.error || `Permintaan gagal (${res.status}).`;
+      setInlineAlert('encode-alert-box', 'error', 'Proses Encode Gagal', errMsg);
+      showToast(errMsg, 'error', 'Encode Gagal');
       return;
     }
+    clearInlineAlert('encode-alert-box');
     renderEncodeResult(data);
-    showToast('Message embedded. Stego PNG and security metadata are ready.', 'success', 'Encode Complete');
+    showToast('Pesan berhasil disisipkan! Stego PNG & Bit Animator siap diperiksa.', 'success', 'Encode Selesai');
   } catch (err) {
-    showToast(`Network error: ${err.message}`, 'error', 'Connection Failed');
+    const errMsg = `Kesalahan jaringan: ${err.message}`;
+    setInlineAlert('encode-alert-box', 'error', 'Koneksi Gagal', errMsg);
+    showToast(errMsg, 'error', 'Koneksi Gagal');
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -728,7 +1097,7 @@ function renderEncodeResult(data) {
   const heatmapBtn = document.getElementById('btn-toggle-heatmap');
   const heatmapStats = document.getElementById('heatmap-stats-badge');
   if (heatmapBtn) heatmapBtn.classList.remove('hidden');
-  if (heatmapStats) heatmapStats.textContent = `${state.lastModifiedPixels.toLocaleString()} px changed (${state.lastModifiedPct}%)`;
+  if (heatmapStats) heatmapStats.textContent = `${state.lastModifiedPixels.toLocaleString()} px berubah (${state.lastModifiedPct}%)`;
 
   const pipeline = document.getElementById('encode-pipeline-bar');
   if (pipeline) pipeline.classList.remove('hidden');
@@ -741,16 +1110,15 @@ function renderEncodeResult(data) {
     const modeLabel = data.mode_used === 'robust' ? 'ROBUST DCT+RS' : 'PRNG-LSB';
     badges.innerHTML = `
       <span class="px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">DOMAIN: ${escapeHtml(modeLabel)}</span>
-      <span class="px-2.5 py-1 rounded-lg ${keyUsed ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30' : 'bg-slate-900 text-slate-400 border border-slate-700'}">AES-GCM: ${keyUsed ? 'ON' : 'OFF'}</span>
-      <span class="px-2.5 py-1 rounded-lg ${compressed ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30' : 'bg-slate-900 text-slate-400 border border-slate-700'}">DEFLATE: ${compressed ? 'ON' : 'OFF'}</span>
-      <span class="px-2.5 py-1 rounded-lg bg-violet-500/10 text-violet-300 border border-violet-500/30">PBKDF2: 600k iterations</span>
+      <span class="px-2.5 py-1 rounded-lg ${keyUsed ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30' : 'bg-slate-900 text-slate-400 border border-slate-700'}">AES-GCM: ${keyUsed ? 'AKTIF' : 'NONAKTIF'}</span>
+      <span class="px-2.5 py-1 rounded-lg ${compressed ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30' : 'bg-slate-900 text-slate-400 border border-slate-700'}">KOMPRESI DEFLATE: ${compressed ? 'AKTIF' : 'TIDAK'}</span>
+      <span class="px-2.5 py-1 rounded-lg bg-violet-500/10 text-violet-300 border border-violet-500/30">PBKDF2: 600k iterasi</span>
     `;
   }
 
   state.animTrace = data.animation_trace || null;
-  state.animStage = 1;
   animStop();
-  renderAnimStage();
+  setAnimStage(1);
 }
 
 function toggleHeatmapView() {
@@ -762,7 +1130,7 @@ function toggleHeatmapView() {
   if (heatmap) heatmap.classList.toggle('hidden', !state.showingHeatmap);
   if (btn) {
     const label = btn.querySelector('span');
-    if (label) label.textContent = state.showingHeatmap ? 'Back to Slider' : '25x Residual Map';
+    if (label) label.textContent = state.showingHeatmap ? 'Kembali ke Slider' : 'Peta Selisih 25x';
     btn.classList.toggle('bg-cyan-500/15', state.showingHeatmap);
   }
 }
@@ -821,39 +1189,78 @@ function setAnimStage(n) {
 
 function renderAnimStage() {
   const c = document.getElementById('anim-stage-container');
+  const statusBar = document.getElementById('anim-stage-status');
   const trace = state.animTrace;
   if (!c) return;
   if (!trace) {
-    c.textContent = 'Run an encoding job to view the bit-level insertion animation.';
-    c.className = 'bg-slate-950/90 rounded-xl p-4 border border-slate-800/80 min-h-[150px] flex flex-col justify-center font-mono text-xs text-slate-500 text-center italic';
+    if (statusBar) {
+      statusBar.innerHTML = '<span>Status: Menunggu proses Encode</span><span>Klik tahap 1&ndash;4 atau tekan Play</span>';
+    }
+    c.textContent = 'Jalankan proses Encode di panel kiri untuk melihat animasi & penjelasan proses penyisipan bit.';
+    c.className = 'bg-slate-950/90 rounded-xl p-4 border border-slate-800/80 min-h-[180px] flex flex-col justify-center font-mono text-xs text-slate-500 text-center italic';
     return;
   }
 
+  c.className = 'bg-slate-950/90 rounded-xl p-4 border border-slate-800/80 min-h-[180px] flex flex-col justify-center font-mono text-xs';
   const stage = state.animStage;
+  const modeTitle = trace.mode === 'robust' ? 'Mode Robust (DCT 8×8 + QIM + RS)' : 'Mode PRNG-LSB Spasial';
+  const stageNames = {
+    1: 'Tahap 1/4: Konversi Pesan ke Bit Biner',
+    2: 'Tahap 2/4: Pengambilan Sampel Media',
+    3: 'Tahap 3/4: Modulasi & Penyisipan Bit',
+    4: 'Tahap 4/4: Stego Canvas Final',
+  };
+  if (statusBar) {
+    statusBar.innerHTML = `<span class="text-cyan-300 font-semibold">${escapeHtml(stageNames[stage] || '')}</span><span>${escapeHtml(modeTitle)}</span>`;
+  }
+
   if (stage === 1) {
     const bits = trace.sample_bits || [];
     const bitString = bits.map((bit) =>
-      `<span class="inline-block ${Number(bit) === 1 ? 'text-cyan-300' : 'text-slate-500'}">${Number(bit) & 1}</span>`
+      `<span class="inline-block ${Number(bit) === 1 ? 'text-cyan-300 font-bold' : 'text-slate-500'}">${Number(bit) & 1}</span>`
     ).join('');
     const sampleText = escapeHtml(trace.sample_text || '');
     const cipherText = escapeHtml(trace.ciphertext_hex || '');
+    const totalBytes = trace.payload_bytes_len ? `${trace.payload_bytes_len} byte` : '';
+    const totalBits = trace.total_embedded_bits ? `${trace.total_embedded_bits} bit total disisipkan` : '';
+
+    // Build character-to-byte pills for plaintext so beginners see how each char becomes 8 bits
+    let charPills = '';
+    if (!trace.encrypted && trace.sample_text) {
+      const chars = Array.from(trace.sample_text).slice(0, 4);
+      charPills = chars.map((ch, idx) => {
+        const chunk = bits.slice(idx * 8, (idx + 1) * 8).join('');
+        return `<span class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px]"><span class="text-white font-bold">'${escapeHtml(ch)}'</span> <span class="text-slate-500">=</span> <span class="text-cyan-300">${escapeHtml(chunk || '--------')}</span></span>`;
+      }).join('');
+    }
+
     const textLabel = trace.encrypted
-      ? `<div class="flex items-center justify-between text-[10px] text-slate-400"><span>Encrypted Envelope Prefix (hex):</span><span class="font-mono text-amber-300">${cipherText.slice(0, 32)}${cipherText.length > 32 ? '…' : ''}</span></div>`
+      ? `<div class="w-full flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 bg-slate-900/90 p-2 rounded-lg border border-slate-800"><span>Prefix Amplop Terenkripsi (Hex SGV2):</span><span class="font-mono text-amber-300 break-all">${cipherText.slice(0, 32)}${cipherText.length > 32 ? '…' : ''}</span></div>`
       : `<span class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100">“${sampleText}”</span>`;
     const compressedBadge = trace.compressed
-      ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">DEFLATE</span>'
+      ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">DEFLATE Aktif</span>'
       : '';
+
     c.innerHTML = `
-      <div class="space-y-3 animate-fade">
-        <p class="text-slate-300 text-[11px]">Stage 1 — ${trace.encrypted ? 'AES-256-GCM Encrypted Envelope' : 'Plaintext'} converted to bitstream:</p>
-        <div class="flex items-center space-x-2 flex-wrap text-xs gap-y-1">
-          ${textLabel}
-          ${trace.encrypted ? '<span class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300">AES-256-GCM</span>' : ''}
-          ${compressedBadge}
-          <span class="text-slate-500">→</span>
-          <span class="text-cyan-400">UTF-8 / Bytes</span>
+      <div class="space-y-3">
+        <div class="bg-cyan-950/25 border border-cyan-500/25 rounded-lg p-2.5 text-[11px] text-slate-300 leading-relaxed">
+          <strong class="text-cyan-300">Apa yang terjadi di sini?</strong>
+          ${trace.encrypted
+            ? 'Pesan terlebih dahulu dikunci dengan <strong class="text-white">AES-256-GCM</strong> (menggunakan kunci PBKDF2 600.000 iterasi) menjadi amplop biner acak, lalu dipecah menjadi aliran bit 0 dan 1.'
+            : 'Setiap karakter teks pada pesan Anda diubah menjadi kode byte UTF-8, lalu dipecah menjadi aliran bit biner (<strong class="text-cyan-300">1</strong> dan <strong class="text-slate-400">0</strong>). 1 karakter standar = 8 bit.'}
         </div>
-        <div class="font-mono text-sm tracking-[0.15em] break-all p-2 bg-slate-900 rounded border border-slate-800 max-h-24 overflow-auto">${bitString}</div>
+        <div class="flex items-center space-x-2 flex-wrap text-xs gap-y-1.5">
+          ${textLabel}
+          ${trace.encrypted ? '<span class="px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">AES-256-GCM</span>' : ''}
+          ${compressedBadge}
+          ${totalBytes ? `<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[10px]">Payload: ${escapeHtml(totalBytes)}</span>` : ''}
+          ${totalBits ? `<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-cyan-300 text-[10px]">${escapeHtml(totalBits)}</span>` : ''}
+        </div>
+        ${charPills ? `<div class="flex flex-wrap gap-1.5">${charPills}</div>` : ''}
+        <div class="space-y-1">
+          <p class="text-[10px] text-slate-400">Cuplikan Aliran Bit (Bitstream Awal):</p>
+          <div class="font-mono text-sm tracking-[0.15em] break-all p-2.5 bg-slate-900 rounded-lg border border-slate-800 max-h-24 overflow-auto">${bitString || '<span class="text-slate-500">(kosong)</span>'}</div>
+        </div>
       </div>`;
   } else if (stage === 2) {
     if (trace.mode === 'robust') {
@@ -861,31 +1268,45 @@ function renderAnimStage() {
       const coeffs = dct.coeffs || [];
       const rows = coeffs.map((coeff) => `
         <div class="grid grid-cols-5 gap-2 items-center text-[10px] py-1 border-b border-slate-800/60">
-          <span class="text-slate-400">Blk ${escapeHtml(coeff.block || '')}</span>
-          <span class="text-slate-400">Coeff ${escapeHtml(coeff.coord || '')}</span>
+          <span class="text-slate-400">Blok ${escapeHtml(coeff.block || '')}</span>
+          <span class="text-slate-400">Koord ${escapeHtml(coeff.coord || '')}</span>
           <span class="text-slate-500">${escapeHtml(coeff.before)}</span>
           <span class="text-cyan-300">${escapeHtml(coeff.after)}</span>
-          <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-center">QIM bit ${escapeHtml(coeff.bit)}</span>
+          <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-center">Bit ${escapeHtml(coeff.bit)}</span>
         </div>`).join('');
       c.innerHTML = `
-        <div class="space-y-2">
-          <p class="text-slate-300 text-[11px]">Stage 2 — DCT 8×8 block mid-frequency coefficient preview:</p>
-          <div class="grid grid-cols-5 gap-2 text-[9px] font-bold text-slate-500 px-1"><span>Block</span><span>Coord</span><span>Before</span><span>After</span><span>Payload Bit</span></div>
-          <div class="bg-slate-900 rounded border border-slate-800 p-2">${rows}</div>
-          <p class="text-[10px] text-slate-400">QIM Δ=${escapeHtml(dct.delta ?? 50)} · RS(${escapeHtml(dct.rs_nsym ?? 50)}) · Header repeated ${escapeHtml(dct.header_rep ?? 7)}×</p>
+        <div class="space-y-2.5">
+          <div class="bg-emerald-950/25 border border-emerald-500/25 rounded-lg p-2.5 text-[11px] text-slate-300 leading-relaxed">
+            <strong class="text-emerald-300">Pratinjau Koefisien Frekuensi DCT 8×8:</strong>
+            Gambar diubah ke kanal kecerahan (Y), dibagi menjadi blok <strong class="text-white">DCT 8×8</strong>, lalu dipilih 3 koefisien frekuensi menengah agar tidak mudah hilang oleh kompresi JPEG maupun terlihat oleh mata.
+          </div>
+          <div class="grid grid-cols-5 gap-2 text-[9px] font-bold text-slate-500 px-1"><span>Blok</span><span>Koord (u,v)</span><span>Asli</span><span>Terkuantisasi</span><span>Target Bit</span></div>
+          <div class="bg-slate-900 rounded-lg border border-slate-800 p-2 max-h-40 overflow-auto">${rows || '<p class="text-slate-500 text-[11px]">Tidak ada sampel koefisien.</p>'}</div>
+          <p class="text-[10px] text-slate-400">QIM Δ=${escapeHtml(dct.delta ?? 50)} · Reed-Solomon NSYM=${escapeHtml(dct.rs_nsym ?? 50)} · Header diulang ${escapeHtml(dct.header_rep ?? 7)}×</p>
         </div>`;
     } else {
       const pixels = (trace.original_pixels || []).slice(0, 8);
-      const rows = pixels.map((pixel) => `
-        <div class="flex items-center justify-between text-[11px] py-0.5 border-b border-slate-800/60">
-          <span class="text-slate-400">Px ${escapeHtml(pixel.pixel)} · ${escapeHtml(pixel.channel)}</span>
-          <span class="text-slate-200">${escapeHtml(pixel.value)}</span>
-          <span class="text-slate-500 font-mono">${escapeHtml(pixel.binary)}</span>
-        </div>`).join('');
+      const rows = pixels.map((pixel) => {
+        const bin = String(pixel.binary || '');
+        const head7 = escapeHtml(bin.slice(0, 7));
+        const lsb = escapeHtml(bin.slice(7));
+        const coord = (pixel.row !== undefined && pixel.col !== undefined)
+          ? ` (${escapeHtml(pixel.row)},${escapeHtml(pixel.col)})`
+          : '';
+        return `
+          <div class="flex items-center justify-between text-[11px] py-1 border-b border-slate-800/60 gap-2">
+            <span class="text-slate-400">Px ${escapeHtml(pixel.pixel)}${coord} · <strong class="text-slate-200">${escapeHtml(pixel.channel)}</strong></span>
+            <span class="text-slate-300">Nilai: ${escapeHtml(pixel.value)}</span>
+            <span class="font-mono"><span class="text-slate-500">${head7}</span><span class="text-amber-300 font-bold underline">${lsb}</span></span>
+          </div>`;
+      }).join('');
       c.innerHTML = `
-        <div class="space-y-2">
-          <p class="text-slate-300 text-[11px]">Stage 2 — Inspecting PRNG-scattered carrier samples (8-bit RGB):</p>
-          <div class="bg-slate-900 rounded border border-slate-800 p-2">${rows}</div>
+        <div class="space-y-2.5">
+          <div class="bg-cyan-950/25 border border-cyan-500/25 rounded-lg p-2.5 text-[11px] text-slate-300 leading-relaxed">
+            <strong class="text-cyan-300">Pemilihan Piksel Pembawa (PRNG):</strong>
+            Engine memilih koordinat piksel secara acak deterministik (${trace.keyed_scatter ? '<strong class="text-emerald-300">diacak dengan Stego-Key Anda</strong>' : 'urutan PRNG standar'}). Perhatikan bit paling kanan yang bergaris bawah &mdash; itulah <strong class="text-amber-300">LSB (Least Significant Bit)</strong> yang akan ditumpangi pesan.
+          </div>
+          <div class="bg-slate-900 rounded-lg border border-slate-800 p-2 max-h-44 overflow-auto">${rows}</div>
         </div>`;
     }
   } else if (stage === 3) {
@@ -894,46 +1315,62 @@ function renderAnimStage() {
       const coeffs = dct.coeffs || [];
       const rows = coeffs.map((coeff) => `
         <div class="flex items-center justify-between gap-2 text-[10px] py-1 border-b border-slate-800/60">
-          <span class="text-slate-400">Block ${escapeHtml(coeff.block || '')} · DCT ${escapeHtml(coeff.coord || '')}</span>
+          <span class="text-slate-400">Blok ${escapeHtml(coeff.block || '')} · DCT ${escapeHtml(coeff.coord || '')}</span>
           <span class="font-mono text-slate-500">${escapeHtml(coeff.before)} → <span class="text-cyan-300">${escapeHtml(coeff.after)}</span></span>
-          <span class="px-1.5 py-0.5 rounded ${Number(coeff.bit) === 1 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-400'}">${Number(coeff.bit) === 1 ? 'QIM INDEX 1' : 'QIM INDEX 0'}</span>
+          <span class="px-1.5 py-0.5 rounded ${Number(coeff.bit) === 1 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-300'}">${Number(coeff.bit) === 1 ? 'QIM INDEX 1' : 'QIM INDEX 0'}</span>
         </div>`).join('');
       c.innerHTML = `
-        <div class="space-y-2">
-          <p class="text-slate-300 text-[11px]">Stage 3 — Dual-quantizer modulation + forward-error-correction pipeline:</p>
+        <div class="space-y-2.5">
+          <div class="bg-emerald-950/25 border border-emerald-500/25 rounded-lg p-2.5 text-[11px] text-slate-300 leading-relaxed">
+            <strong class="text-emerald-300">Koreksi Galat Reed-Solomon + Kuantisasi QIM:</strong>
+            Payload dilindungi kode paritas <strong class="text-violet-300">Reed-Solomon</strong> (mampu memulihkan bit yang rusak akibat serangan), lalu ditanamkan ke koefisien DCT 8×8 menggunakan <strong class="text-emerald-300">QIM</strong> dengan langkah kuantisasi Δ=${escapeHtml(dct.delta ?? 50)}.
+          </div>
           <div class="flex flex-wrap gap-2 text-[10px] font-mono">
             <span class="px-2 py-1 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">DCT 8×8 mid-frequency</span>
             <span class="px-2 py-1 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">QIM Δ=${escapeHtml(dct.delta ?? 50)}</span>
             <span class="px-2 py-1 rounded bg-violet-500/10 text-violet-300 border border-violet-500/30">Reed-Solomon NSYM=${escapeHtml(dct.rs_nsym ?? 50)}</span>
           </div>
-          <div class="bg-slate-900 rounded border border-slate-800 p-2">${rows}</div>
+          <div class="bg-slate-900 rounded-lg border border-slate-800 p-2 max-h-36 overflow-auto">${rows}</div>
         </div>`;
     } else {
       const pixels = (trace.modified_pixels || []).slice(0, 8);
-      const rows = pixels.map((pixel) => `
-        <div class="flex items-center justify-between text-[11px] py-0.5 border-b border-slate-800/60 gap-2">
-          <span class="text-slate-400">Px ${escapeHtml(pixel.pixel)} · ${escapeHtml(pixel.channel)}</span>
-          <span class="text-slate-500 font-mono">${escapeHtml(pixel.orig_binary || '')} → <span class="text-cyan-300">${escapeHtml(pixel.binary || '')}</span></span>
-          <span class="px-1.5 py-0.5 rounded ${pixel.changed ? 'bg-amber-500/15 text-amber-300' : 'bg-slate-700 text-slate-400'}">${pixel.changed ? 'FLIPPED ±1' : 'MATCHED'}</span>
-          <span class="px-1.5 py-0.5 rounded ${Number(pixel.embedded_bit) === 1 ? 'bg-cyan-500/20 text-cyan-300' : 'bg-slate-700 text-slate-400'}">bit ${escapeHtml(pixel.embedded_bit)}</span>
-        </div>`).join('');
+      const rows = pixels.map((pixel) => {
+        const origBin = String(pixel.orig_binary || '');
+        const newBin = String(pixel.binary || '');
+        return `
+          <div class="flex items-center justify-between text-[11px] py-1 border-b border-slate-800/60 gap-2">
+            <span class="text-slate-400">Px ${escapeHtml(pixel.pixel)} · ${escapeHtml(pixel.channel)}</span>
+            <span class="text-slate-500 font-mono">${escapeHtml(origBin)} → <span class="text-cyan-300 font-bold">${escapeHtml(newBin)}</span></span>
+            <span class="px-1.5 py-0.5 rounded ${pixel.changed ? 'bg-amber-500/15 text-amber-300' : 'bg-slate-800 text-slate-400'}">${pixel.changed ? 'FLIPPED ±1' : 'MATCHED'}</span>
+            <span class="px-1.5 py-0.5 rounded ${Number(pixel.embedded_bit) === 1 ? 'bg-cyan-500/20 text-cyan-300' : 'bg-slate-800 text-slate-400'}">bit ${escapeHtml(pixel.embedded_bit)}</span>
+          </div>`;
+      }).join('');
       c.innerHTML = `
-        <div class="space-y-2">
-          <p class="text-slate-300 text-[11px]">Stage 3 — Payload bits are assigned to the LSB of scattered RGB channels:</p>
-          <div class="bg-slate-900 rounded border border-slate-800 p-2">${rows}</div>
+        <div class="space-y-2.5">
+          <div class="bg-cyan-950/25 border border-cyan-500/25 rounded-lg p-2.5 text-[11px] text-slate-300 leading-relaxed">
+            <strong class="text-cyan-300">Penggantian Bit Terakhir (LSB Flipping):</strong>
+            Bit paling kanan diganti bit pesan. Jika bit asli sudah sama (<span class="text-slate-200 font-bold">MATCHED</span>), nilai piksel tidak berubah (0 selisih). Jika berbeda (<span class="text-amber-300 font-bold">FLIPPED ±1</span>), warna hanya bergeser ±1 dari skala 0–255 (~0.4%) sehingga mustahil dibedakan mata.
+          </div>
+          <div class="bg-slate-900 rounded-lg border border-slate-800 p-2 max-h-40 overflow-auto">${rows}</div>
         </div>`;
     }
   } else if (stage === 4) {
     const stegoImg = document.getElementById('img-stego-view');
     const src = stegoImg && stegoImg.src ? escapeHtml(stegoImg.src) : '';
+    const statsInfo = state.lastModifiedPixels
+      ? `${state.lastModifiedPixels.toLocaleString()} piksel mengalami penyesuaian mikro (${state.lastModifiedPct}% dari total gambar)`
+      : 'Seluruh bit pesan telah tertanam rapi';
     c.innerHTML = `
       <div class="space-y-3 text-center">
-        <p class="text-slate-300 text-[11px]">Stage 4 — Stego-image assembled with ${trace.mode === 'robust' ? 'DCT+QIM+Reed-Solomon redundancy' : 'scattered LSB insertion'}.</p>
-        <div class="flex items-center justify-center space-x-3">
-          ${src ? `<img src="${src}" class="h-20 rounded border border-cyan-500/40 shadow-lg shadow-cyan-500/10" alt="stego">` : ''}
-          <span class="text-emerald-400 text-2xl">✓</span>
+        <div class="bg-emerald-950/25 border border-emerald-500/25 rounded-lg p-2.5 text-[11px] text-slate-300 leading-relaxed text-left">
+          <strong class="text-emerald-300">Stego-Image Selesai Dirakit:</strong>
+          Gambar dirakit ulang dengan ${trace.mode === 'robust' ? 'domain frekuensi DCT + QIM + paritas Reed-Solomon' : 'penyisipan acak PRNG-LSB'}. ${escapeHtml(statsInfo)}. Wajib unduh sebagai <strong class="text-white">PNG Lossless</strong>.
         </div>
-        <p class="text-emerald-400 text-[11px] font-mono">Stego canvas ready — export as lossless PNG.</p>
+        <div class="flex items-center justify-center space-x-3">
+          ${src ? `<img src="${src}" class="h-20 rounded-lg border border-cyan-500/40 shadow-lg shadow-cyan-500/10" alt="Pratinjau Stego">` : ''}
+          <span class="text-emerald-400 text-2xl font-bold">✓</span>
+        </div>
+        <p class="text-emerald-400 text-[11px] font-mono">Kanvas Stego siap &mdash; lanjutkan dengan mengunduh PNG atau klik tombol Uji Langsung di atas.</p>
       </div>`;
   }
   refreshIcons();
@@ -956,15 +1393,16 @@ function animTogglePlay() {
     return;
   }
   state.animPlaying = true;
+  if (state.animStage >= 4) setAnimStage(1);
   const textEl = document.getElementById('anim-play-text');
-  if (textEl) textEl.textContent = 'Pause';
+  if (textEl) textEl.textContent = 'Jeda';
   state.animTimer = setInterval(() => {
     if (state.animStage >= 4) {
       animStop();
       return;
     }
     setAnimStage(state.animStage + 1);
-  }, 1400);
+  }, 1800);
 }
 
 function animStop() {
@@ -976,12 +1414,13 @@ function animStop() {
   const txt = document.getElementById('anim-play-text');
   if (txt) txt.textContent = 'Play';
 }
+
 // ---------------------------------------------------------------------------
 //  One-Click Cross-Tab Pipeline
 // ---------------------------------------------------------------------------
 function sendStegoToTab(targetTab) {
   if (!state.lastStegoFile) {
-    showToast('Encode an image first before forwarding to another module.', 'warning');
+    showToast('Jalankan proses Encode terlebih dahulu sebelum meneruskan ke modul lain.', 'warning');
     return;
   }
 
@@ -992,14 +1431,14 @@ function sendStegoToTab(targetTab) {
     const decodeKeyEl = document.getElementById('decode-key');
     if (decodeKeyEl) decodeKeyEl.value = state.lastStegoKey;
     switchTab('decode');
-    showToast('Stego-PNG loaded into Decode tab with matching mode & key.', 'info', 'Pipeline Ready');
+    showToast('Stego-PNG dimuat ke tab Ekstrak (Decode) beserta mode & Stego-Key.', 'info', 'Pipeline Siap');
   } else if (targetTab === 'bitplanes') {
     state.bitplaneFile = state.lastStegoFile;
     const fileLabel = document.getElementById('bitplane-file-name');
     if (fileLabel) fileLabel.textContent = state.lastStegoFile.name;
     switchTab('bitplanes');
     submitBitplanesFile(state.lastStegoFile);
-    showToast('Stego-PNG transferred to Bitplane Forensic Lab.', 'info', 'Pipeline Ready');
+    showToast('Stego-PNG dikirim ke Bitplane Decomposer.', 'info', 'Pipeline Siap');
   } else if (targetTab === 'robustness') {
     handleAttackFile(state.lastStegoFile);
     const radio = document.querySelector(`input[name="attack-mode"][value="${state.lastStegoMode}"]`);
@@ -1012,7 +1451,7 @@ function sendStegoToTab(targetTab) {
     if (benchMsgEl && state.lastEncodeMessage) benchMsgEl.value = state.lastEncodeMessage;
     if (benchKeyEl) benchKeyEl.value = state.lastStegoKey;
     switchTab('robustness');
-    showToast('Stego-PNG armed in Robustness Attack Simulator.', 'info', 'Pipeline Ready');
+    showToast('Stego-PNG siap diuji di Robustness Lab.', 'info', 'Pipeline Siap');
   }
 }
 
@@ -1021,7 +1460,9 @@ function sendStegoToTab(targetTab) {
 // ---------------------------------------------------------------------------
 async function submitDecode() {
   if (!state.decodeFile) {
-    showToast('Please select a stego-image first.', 'warning', 'Missing Stego Image');
+    const msg = 'Unggah Stego-Image terlebih dahulu sebelum melakukan ekstraksi.';
+    setInlineAlert('decode-alert-box', 'warning', 'Gambar Belum Dipilih', msg);
+    showToast(msg, 'warning', 'Stego-Image Kosong');
     return;
   }
   const modeInput = document.querySelector('input[name="decode-mode"]:checked');
@@ -1039,7 +1480,7 @@ async function submitDecode() {
   const eccBadge = document.getElementById('decode-ecc-badge');
   const btn = document.getElementById('btn-run-decode');
 
-  if (out) out.textContent = 'Extracting...';
+  if (out) out.textContent = 'Mengekstrak pesan...';
   if (btn) btn.disabled = true;
 
   try {
@@ -1049,8 +1490,10 @@ async function submitDecode() {
 
     if (!res.ok || data.status === 'fail' || (data.error && !data.extracted_message)) {
       state.lastDecodedText = '';
+      const errMsg = data.error || 'Ekstraksi gagal. Pastikan gambar berformat PNG asli dan Stego-Key benar.';
+      setInlineAlert('decode-alert-box', 'error', 'Ekstraksi Pesan Gagal', errMsg);
       if (out) {
-        out.textContent = data.error || 'Extraction failed.';
+        out.textContent = errMsg;
         out.classList.remove('text-cyan-300');
         out.classList.add('text-rose-400');
       }
@@ -1059,23 +1502,24 @@ async function submitDecode() {
         modeBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700';
       }
       if (authBadge) {
-        authBadge.textContent = data.encrypted ? 'KEY / TAG ERROR' : 'UNVERIFIED';
+        authBadge.textContent = data.encrypted ? 'KEY / TAG ERROR' : 'TIDAK TERVERIFIKASI';
         authBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
       }
       if (eccBadge) {
         eccBadge.textContent = 'FAILED';
         eccBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
       }
-      showToast(data.error || 'Extraction failed.', 'error', 'Decode Failed');
+      showToast(errMsg, 'error', 'Decode Gagal');
       return;
     }
 
+    clearInlineAlert('decode-alert-box');
     const msg = data.extracted_message || '';
     state.lastDecodedText = msg;
     if (out) {
       out.classList.remove('text-rose-400');
       out.classList.add('text-cyan-300');
-      out.textContent = msg || '(empty message)';
+      out.textContent = msg || '(pesan kosong)';
     }
 
     const usedMode = data.mode_used || mode;
@@ -1086,7 +1530,7 @@ async function submitDecode() {
         : 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35';
     }
     if (authBadge) {
-      authBadge.textContent = data.encrypted ? 'AES-256-GCM VERIFIED' : 'UNENCRYPTED';
+      authBadge.textContent = data.encrypted ? 'AES-256-GCM VERIFIED' : 'TANPA ENKRIPSI';
       authBadge.className = data.encrypted
         ? 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
         : 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700';
@@ -1098,18 +1542,19 @@ async function submitDecode() {
         eccBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
       } else if (data.ecc_success) {
         const corr = stats.corrected || 0;
-        eccBadge.textContent = corr > 0 ? `ECC OK (${corr} FIXED)` : 'ECC OK';
+        eccBadge.textContent = corr > 0 ? `ECC OK (${corr} DIPERBAIKI)` : 'ECC OK';
         eccBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
       } else {
         eccBadge.textContent = 'ECC RESIDUAL ERRORS';
         eccBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30';
       }
     }
-    showToast('Hidden payload verified and extracted cleanly.', 'success', 'Decode Complete');
+    showToast('Pesan tersembunyi berhasil diekstrak dan diverifikasi.', 'success', 'Decode Selesai');
   } catch (err) {
     if (box) box.classList.remove('hidden');
-    if (out) out.textContent = `Network error: ${err.message}`;
-    showToast(`Network error: ${err.message}`, 'error');
+    if (out) out.textContent = `Kesalahan jaringan: ${err.message}`;
+    setInlineAlert('decode-alert-box', 'error', 'Koneksi Gagal', err.message);
+    showToast(`Kesalahan jaringan: ${err.message}`, 'error');
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -1117,24 +1562,24 @@ async function submitDecode() {
 
 async function copyDecodedText() {
   if (!state.lastDecodedText) {
-    showToast('No decoded text available to copy.', 'warning');
+    showToast('Belum ada teks hasil dekode untuk disalin.', 'warning');
     return;
   }
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(state.lastDecodedText);
-      showToast('Decoded plaintext copied to clipboard.', 'success', 'Copied');
+      showToast('Teks hasil dekode berhasil disalin ke clipboard.', 'success', 'Tersalin');
       return;
     }
   } catch (_err) {
     // Fallback below
   }
-  showToast('Clipboard API unavailable; select text inside the box to copy.', 'info');
+  showToast('Clipboard API tidak tersedia; pilih teks di dalam kotak secara manual.', 'info');
 }
 
 function saveDecodedText() {
   if (!state.lastDecodedText) {
-    showToast('No decoded text available to save.', 'warning');
+    showToast('Belum ada teks hasil dekode untuk disimpan.', 'warning');
     return;
   }
   const blob = new Blob([state.lastDecodedText], { type: 'text/plain;charset=utf-8' });
@@ -1162,7 +1607,7 @@ function openBitplaneModal(index) {
 
   const meta = BITPLANE_META[index] || { label: `Bit ${index}`, tag: '', desc: '' };
   const chLabel = (state.bitplaneChannel || 'luma').toUpperCase();
-  if (titleEl) titleEl.textContent = `${meta.label} — Channel ${chLabel}`;
+  if (titleEl) titleEl.textContent = `${meta.label} — Kanal ${chLabel}`;
   if (descEl) descEl.textContent = meta.desc;
   const dataSrc = `data:image/png;base64,${b64}`;
   if (imgEl) imgEl.src = dataSrc;
@@ -1180,9 +1625,14 @@ function closeBitplaneModal() {
 
 async function submitBitplanesFile(file) {
   if (!file) return;
+  clearInlineAlert('bitplane-alert-box');
+  if (!validateImageFileBeforeRead(file, 'bitplane-alert-box', 'Gambar Bitplane')) {
+    return;
+  }
+
   state.bitplaneFile = file;
   const nameEl = document.getElementById('bitplane-file-name');
-  if (nameEl) nameEl.textContent = file.name;
+  if (nameEl) nameEl.textContent = `${file.name} (${formatBytes(file.size)})`;
 
   const grid = document.getElementById('bitplanes-grid');
   const channelSelect = document.getElementById('bitplane-channel');
@@ -1192,9 +1642,17 @@ async function submitBitplanesFile(file) {
   if (grid) {
     grid.querySelectorAll('.bitplane-placeholder').forEach((p) => {
       const inner = p.querySelector('div:last-child');
-      if (inner) inner.textContent = 'Slicing...';
+      if (inner) inner.textContent = 'Memproses...';
     });
   }
+
+  const resetBitplanePlaceholders = (label = 'Belum Ada Gambar') => {
+    if (!grid) return;
+    grid.querySelectorAll('.bitplane-placeholder').forEach((p) => {
+      const inner = p.querySelector('div:last-child');
+      if (inner) inner.textContent = label;
+    });
+  };
 
   const form = new FormData();
   form.append('image', file);
@@ -1204,13 +1662,18 @@ async function submitBitplanesFile(file) {
     const res = await fetch('/api/bitplanes', { method: 'POST', body: form });
     const data = await res.json();
     if (!res.ok || data.error) {
-      showToast(data.error || 'Bitplane slicing failed.', 'error', 'Bitplane Error');
+      const errMsg = data.error || 'Dekomposisi bitplane gagal.';
+      resetBitplanePlaceholders('Gagal');
+      setInlineAlert('bitplane-alert-box', 'error', 'Gagal Memecah Bitplane', errMsg);
+      showToast(errMsg, 'error', 'Bitplane Error');
       return;
     }
     state.bitplanePlanes = data.bitplanes || [];
     renderBitplanes(state.bitplanePlanes, data.channel || channel);
   } catch (err) {
-    showToast(`Network error: ${err.message}`, 'error');
+    resetBitplanePlaceholders('Error');
+    setInlineAlert('bitplane-alert-box', 'error', 'Kesalahan Jaringan', err.message);
+    showToast(`Kesalahan jaringan: ${err.message}`, 'error');
   }
 }
 
@@ -1229,7 +1692,7 @@ function renderBitplanes(planes, channel = 'luma') {
           <span class="text-[9px] text-slate-500 group-hover:text-cyan-300">${escapeHtml(channel.toUpperCase())}</span>
         </div>
         <img src="data:image/png;base64,${b64}" class="w-full aspect-square rounded-lg bg-slate-900 object-contain border border-slate-800/80 group-hover:scale-[1.02] transition-transform" alt="${escapeHtml(meta.label)}">
-        <p class="text-[10px] font-mono text-slate-500 mt-1.5 truncate">${escapeHtml(meta.tag)} · Click to zoom</p>
+        <p class="text-[10px] font-mono text-slate-500 mt-1.5 truncate">${escapeHtml(meta.tag)} · Klik untuk perbesar</p>
       </button>`;
   }).join('');
 
@@ -1246,7 +1709,9 @@ function renderBitplanes(planes, channel = 'luma') {
 // ---------------------------------------------------------------------------
 async function submitAttack() {
   if (!state.attackFile) {
-    showToast('Please select a stego-image to attack.', 'warning', 'Missing Target');
+    const msg = 'Pilih Target Stego-Image terlebih dahulu sebelum menjalankan serangan.';
+    setInlineAlert('attack-alert-box', 'warning', 'Target Belum Dipilih', msg);
+    showToast(msg, 'warning', 'Target Kosong');
     return;
   }
   const type = document.getElementById('attack-type').value;
@@ -1254,11 +1719,12 @@ async function submitAttack() {
   const mode = modeEl ? modeEl.value : 'lsb';
   const rawIntensity = parseFloat(document.getElementById('attack-intensity').value);
   if (!Number.isFinite(rawIntensity)) {
-    showToast('Attack intensity must be a valid number.', 'error', 'Invalid Intensity');
+    showToast('Intensitas serangan harus berupa angka yang valid.', 'error', 'Intensitas Tidak Valid');
     return;
   }
   const intensity = getAttackConfig(type).toEngine(rawIntensity);
 
+  clearInlineAlert('attack-alert-box');
   const form = new FormData();
   form.append('image', state.attackFile);
   form.append('attack_type', type);
@@ -1267,12 +1733,33 @@ async function submitAttack() {
   form.append('key', document.getElementById('attack-key')?.value || '');
 
   const statusEl = document.getElementById('attack-recovery-status');
+  const outEl = document.getElementById('attack-message-output');
+  const eccEl = document.getElementById('attack-ecc-summary');
   const btn = document.getElementById('btn-run-attack');
   if (statusEl) {
-    statusEl.textContent = 'Attacking...';
+    statusEl.textContent = 'Menyerang...';
     statusEl.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700';
   }
+  if (outEl) {
+    outEl.classList.remove('text-rose-400', 'text-slate-200');
+    outEl.classList.add('text-slate-400');
+    outEl.textContent = 'Menjalankan simulasi distorsi & menguji pemulihan pesan...';
+  }
+  if (eccEl) eccEl.textContent = '';
   if (btn) btn.disabled = true;
+
+  const showAttackRequestError = (errMsg) => {
+    setInlineAlert('attack-alert-box', 'error', 'Simulasi Serangan Gagal', errMsg);
+    if (statusEl) {
+      statusEl.textContent = 'ERROR';
+      statusEl.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
+    }
+    if (outEl) {
+      outEl.classList.remove('text-slate-200', 'text-slate-400');
+      outEl.classList.add('text-rose-400');
+      outEl.textContent = `⚠ ${errMsg}`;
+    }
+  };
 
   try {
     const res = await fetch('/api/attack', { method: 'POST', body: form });
@@ -1280,14 +1767,19 @@ async function submitAttack() {
     // A recovery failure is a *valid* experiment result (HTTP 200 + decode_status
     // "fail"), so it must still render the attacked image and metrics. Only a
     // genuine transport/validation failure (non-2xx) is treated as an error here.
-    if (!res.ok) {
-      showToast(data.error || 'Attack simulation failed.', 'error', 'Attack Error');
-      if (statusEl) statusEl.textContent = 'Error';
+    if (!res.ok || !data.attacked_image_base64) {
+      const errMsg = data.error || 'Simulasi serangan gagal.';
+      showAttackRequestError(errMsg);
+      showToast(errMsg, 'error', 'Attack Error');
       return;
     }
     renderAttackResult(data, mode);
+    if (data.decode_status === 'fail') {
+      showToast(data.error || 'Pesan tidak dapat dipulihkan setelah serangan ini.', 'warning', 'Pemulihan Gagal');
+    }
   } catch (err) {
-    showToast(`Network error: ${err.message}`, 'error');
+    showAttackRequestError(`Kesalahan jaringan: ${err.message}`);
+    showToast(`Kesalahan jaringan: ${err.message}`, 'error');
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -1324,9 +1816,9 @@ function renderAttackResult(data, mode) {
     const stats = data.ecc_stats || {};
     eccEl.textContent = data.mode_used === 'robust'
       ? (data.ecc_success
-        ? `Reed-Solomon: ${stats.corrected || 0} symbol errors corrected`
-        : 'Reed-Solomon parity overwhelmed')
-      : 'Spatial LSB (no ECC parity)';
+        ? `Reed-Solomon: ${stats.corrected || 0} simbol galat berhasil diperbaiki`
+        : 'Paritas Reed-Solomon terlampaui')
+      : 'LSB Spasial (tanpa paritas ECC)';
   }
 
   const out = document.getElementById('attack-message-output');
@@ -1335,7 +1827,7 @@ function renderAttackResult(data, mode) {
 
   if (ok) {
     if (out) {
-      out.classList.remove('text-rose-400');
+      out.classList.remove('text-rose-400', 'text-slate-400');
       out.classList.add('text-slate-200');
       out.textContent = data.recovered_message;
     }
@@ -1346,9 +1838,9 @@ function renderAttackResult(data, mode) {
     }
   } else {
     if (out) {
-      out.classList.remove('text-slate-200');
+      out.classList.remove('text-slate-200', 'text-slate-400');
       out.classList.add('text-rose-400');
-      out.textContent = `⚠ ${data.error || 'Message could not be recovered after this attack (payload destroyed).'}`;
+      out.textContent = `⚠ ${data.error || 'Pesan tidak dapat dipulihkan setelah serangan ini (payload rusak).'}`;
     }
     if (status) {
       status.textContent = 'RECOVERY FAILED';
@@ -1359,19 +1851,27 @@ function renderAttackResult(data, mode) {
 
 async function submitBenchmark() {
   if (!state.benchFile) {
-    showToast('Select a cover image for Head-to-Head Arena first.', 'warning', 'Missing Cover Image');
+    const msg = 'Pilih Cover Image untuk Arena Adu Langsung terlebih dahulu.';
+    setInlineAlert('attack-alert-box', 'warning', 'Cover Arena Kosong', msg);
+    showToast(msg, 'warning', 'Cover Belum Dipilih');
     return;
   }
   const message = document.getElementById('bench-message')?.value || '';
   if (!message) {
-    showToast('Enter a synchronized test payload for the Arena.', 'warning', 'Missing Payload');
+    const msg = 'Masukkan Pesan Uji Tersinkron untuk Arena terlebih dahulu.';
+    setInlineAlert('attack-alert-box', 'warning', 'Pesan Uji Kosong', msg);
+    showToast(msg, 'warning', 'Pesan Kosong');
+    return;
+  }
+  if (!validateBenchPayloadBudget()) {
+    showToast('Periksa peringatan kapasitas atau jenis gambar di Arena sebelum memulai.', 'warning', 'Validasi Arena');
     return;
   }
 
   const type = document.getElementById('attack-type').value;
   const rawIntensity = parseFloat(document.getElementById('attack-intensity').value);
   if (!Number.isFinite(rawIntensity)) {
-    showToast('Attack intensity must be a valid number.', 'error', 'Invalid Intensity');
+    showToast('Intensitas serangan harus berupa angka yang valid.', 'error', 'Intensitas Tidak Valid');
     return;
   }
   const intensity = getAttackConfig(type).toEngine(rawIntensity);
@@ -1388,20 +1888,24 @@ async function submitBenchmark() {
   const origHtml = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<span class="animate-pulse">Benchmarking Both Domains...</span>';
+    btn.innerHTML = '<span class="animate-pulse">Menguji LSB vs Robust...</span>';
   }
 
   try {
     const res = await fetch('/api/attack/benchmark', { method: 'POST', body: form });
     const data = await res.json();
     if (!res.ok || data.error) {
-      showToast(data.error || 'Arena benchmark failed.', 'error', 'Benchmark Error');
+      const errMsg = data.error || 'Benchmark Arena gagal dijalankan.';
+      setInlineAlert('attack-alert-box', 'error', 'Arena Gagal Dijalankan', errMsg);
+      showToast(errMsg, 'error', 'Benchmark Error');
       return;
     }
+    clearInlineAlert('attack-alert-box');
     renderBenchmarkResult(data);
-    showToast('Head-to-Head Arena benchmark complete.', 'success', 'Arena Complete');
+    showToast('Arena Adu Langsung LSB vs Robust selesai.', 'success', 'Arena Selesai');
   } catch (err) {
-    showToast(`Network error: ${err.message}`, 'error');
+    setInlineAlert('attack-alert-box', 'error', 'Kesalahan Jaringan', err.message);
+    showToast(`Kesalahan jaringan: ${err.message}`, 'error');
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -1448,13 +1952,13 @@ function renderBenchmarkResult(data) {
   const lsbStatusEl = document.getElementById('bench-lsb-status');
   const robStatusEl = document.getElementById('bench-robust-status');
   if (lsbStatusEl) {
-    lsbStatusEl.textContent = lsbOk ? 'SURVIVED' : 'DESTROYED';
+    lsbStatusEl.textContent = lsbOk ? 'SELAMAT (SURVIVED)' : 'HANCUR (DESTROYED)';
     lsbStatusEl.className = lsbOk
       ? 'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
       : 'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
   }
   if (robStatusEl) {
-    robStatusEl.textContent = robOk ? 'SURVIVED' : 'DESTROYED';
+    robStatusEl.textContent = robOk ? 'SELAMAT (SURVIVED)' : 'HANCUR (DESTROYED)';
     robStatusEl.className = robOk
       ? 'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
       : 'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
@@ -1463,11 +1967,11 @@ function renderBenchmarkResult(data) {
   const lsbOut = document.getElementById('bench-lsb-output');
   const robOut = document.getElementById('bench-robust-output');
   if (lsbOut) {
-    lsbOut.textContent = lsbOk ? lsb.recovered_message : `✖ ${lsb.error || 'Payload corrupted'}`;
+    lsbOut.textContent = lsbOk ? lsb.recovered_message : `✖ ${lsb.error || 'Payload rusak oleh serangan'}`;
     lsbOut.className = `p-2.5 bg-slate-900 rounded-xl border border-slate-800 text-[11px] font-mono break-all min-h-[44px] ${lsbOk ? 'text-emerald-300' : 'text-rose-400'}`;
   }
   if (robOut) {
-    robOut.textContent = robOk ? rob.recovered_message : `✖ ${rob.error || 'Payload corrupted'}`;
+    robOut.textContent = robOk ? rob.recovered_message : `✖ ${rob.error || 'Payload rusak oleh serangan'}`;
     robOut.className = `p-2.5 bg-slate-900 rounded-xl border border-slate-800 text-[11px] font-mono break-all min-h-[44px] ${robOk ? 'text-emerald-300' : 'text-rose-400'}`;
   }
 
@@ -1475,24 +1979,24 @@ function renderBenchmarkResult(data) {
   setText(
     'bench-robust-ecc',
     rob.ecc_success
-      ? `RS-ECC: Corrected ${robEcc.corrected || 0} symbol errors (Residual: 0)`
-      : 'RS-ECC: Error correction threshold exceeded'
+      ? `RS-ECC: ${robEcc.corrected || 0} simbol galat diperbaiki (Sisa galat: 0)`
+      : 'RS-ECC: Ambang koreksi Reed-Solomon terlampaui'
   );
 
   if (verdict) {
     verdict.classList.remove('hidden');
     if (robOk && !lsbOk) {
       verdict.className = 'p-3.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-xs font-mono';
-      verdict.textContent = `WINNER: Robust DCT+QIM+RS! Spatial LSB broke (${((lsb.channel_ber || 0) * 100).toFixed(1)}% raw BER), while DCT+RS recovered 100% cleanly.`;
+      verdict.textContent = `WINNER: Robust DCT+QIM+RS! Mode LSB Spasial gagal (${((lsb.channel_ber || 0) * 100).toFixed(1)}% BER mentah), sedangkan DCT+RS pulih 100% utuh.`;
     } else if (robOk && lsbOk) {
       verdict.className = 'p-3.5 rounded-xl border border-cyan-500/40 bg-cyan-500/10 text-cyan-300 text-xs font-mono';
-      verdict.textContent = 'BOTH SURVIVED: Distortion was mild enough for both spatial LSB and frequency-domain DCT+RS.';
+      verdict.textContent = 'KEDUANYA SELAMAT: Distorsi cukup ringan sehingga LSB Spasial maupun DCT+RS sama-sama berhasil pulih.';
     } else if (!robOk && lsbOk) {
       verdict.className = 'p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-mono';
-      verdict.textContent = 'Spatial LSB survived this specific transform while DCT grid drifted.';
+      verdict.textContent = 'LSB Spasial bertahan pada transformasi ini sementara grid blok DCT bergeser.';
     } else {
       verdict.className = 'p-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300 text-xs font-mono';
-      verdict.textContent = 'EXTREME DISTORTION: Both spatial LSB and DCT+QIM+RS exceeded their recovery thresholds.';
+      verdict.textContent = 'DISTORSI EKSTREM: Baik LSB Spasial maupun DCT+QIM+RS melampaui batas toleransi pemulihan.';
     }
   }
 }
@@ -1604,6 +2108,11 @@ function bindEvents() {
   if (labSingleBtn) labSingleBtn.addEventListener('click', () => switchLabMode('single'));
   if (labBenchBtn) labBenchBtn.addEventListener('click', () => switchLabMode('benchmark'));
 
+  const benchMsg = document.getElementById('bench-message');
+  const benchKey = document.getElementById('bench-key');
+  if (benchMsg) benchMsg.addEventListener('input', validateBenchPayloadBudget);
+  if (benchKey) benchKey.addEventListener('input', validateBenchPayloadBudget);
+
   const attackType = document.getElementById('attack-type');
   const attackSlider = document.getElementById('attack-intensity');
   if (attackType) attackType.addEventListener('change', updateAttackSliders);
@@ -1641,6 +2150,7 @@ if (typeof module !== 'undefined' && module.exports) {
     renderAttackResult,
     renderBenchmarkResult,
     submitAttack,
+    submitBitplanesFile,
     switchTab,
     switchLabMode,
     initApp,

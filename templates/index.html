@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="id" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StegoLab &mdash; Next-Gen Cybersecurity Steganography Suite</title>
+  <title>StegoLab &mdash; Laboratorium Steganografi &amp; Uji Ketahanan Citra</title>
   <script src="/static/js/vendor/tailwind.min.js"></script>
   <script src="/static/js/tailwind-config.js"></script>
   <script src="/static/js/vendor/lucide.min.js"></script>
@@ -79,19 +79,19 @@
           </div>
           <span class="text-[11px] text-slate-400 font-mono tracking-tight flex items-center space-x-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>AES-256-GCM &bull; PRNG-LSB &bull; DCT+QIM+RS</span>
+            <span>100% Lokal &bull; AES-256-GCM &bull; PRNG-LSB &bull; DCT+QIM+RS</span>
           </span>
         </div>
       </button>
 
-      <nav class="flex flex-wrap gap-1 sm:gap-1.5 bg-slate-950/80 p-1.5 rounded-2xl border border-slate-800/80 shadow-inner" aria-label="Main Tabs">
+      <nav class="flex flex-wrap gap-1 sm:gap-1.5 bg-slate-950/80 p-1.5 rounded-2xl border border-slate-800/80 shadow-inner" aria-label="Navigasi Utama">
         <button type="button" id="tab-btn-encode" class="tab-btn active px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm shadow-cyan-500/10">
           <i data-lucide="lock" class="w-4 h-4"></i>
-          <span>Encode &amp; Trace</span>
+          <span>Sisipkan (Encode)</span>
         </button>
         <button type="button" id="tab-btn-decode" class="tab-btn px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60">
           <i data-lucide="unlock" class="w-4 h-4"></i>
-          <span>Decode</span>
+          <span>Ekstrak (Decode)</span>
         </button>
         <button type="button" id="tab-btn-bitplanes" class="tab-btn px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60">
           <i data-lucide="layers" class="w-4 h-4"></i>
@@ -109,6 +109,16 @@
 
     <!-- SECTION ENCODE -->
     <section id="section-encode" class="tab-content space-y-6">
+
+      <!-- Panduan Ringkas Alur Encode -->
+      <div class="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-cyan-500/20">
+        <div class="flex items-center space-x-2 text-xs text-slate-300">
+          <span class="px-2 py-0.5 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-mono font-bold text-[10px]">ALUR ENCODE</span>
+          <span><strong class="text-white">1.</strong> Unggah Cover Image &rarr; <strong class="text-white">2.</strong> Pilih Mode (LSB / Robust) &rarr; <strong class="text-white">3.</strong> Tulis Pesan &amp; Password Opsional &rarr; <strong class="text-white">4.</strong> Sisipkan &amp; amati <em class="text-cyan-300">Bit Animator</em>.</span>
+        </div>
+        <span class="text-[10px] font-mono text-slate-400">Output wajib Lossless PNG agar bit pesan tidak rusak</span>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
         <!-- Left Panel: Input Controls -->
@@ -118,7 +128,7 @@
             <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
               <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-cyan-400 flex items-center space-x-2">
                 <i data-lucide="sliders" class="w-4 h-4"></i>
-                <span>Carrier &amp; Payload Config</span>
+                <span>Konfigurasi Media &amp; Payload</span>
               </h2>
               <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-slate-800/80 text-slate-400 border border-slate-700">600k PBKDF2 &bull; GCM</span>
             </div>
@@ -128,7 +138,7 @@
               <div class="flex justify-between items-center text-xs font-mono">
                 <label class="text-slate-300 font-semibold flex items-center space-x-1.5">
                   <i data-lucide="image" class="w-3.5 h-3.5 text-cyan-400"></i>
-                  <span>Cover Image</span>
+                  <span>Cover Image (Gambar Pembawa)</span>
                 </label>
                 <span class="text-[10px] text-slate-400 font-mono">PNG / JPG / BMP / WebP</span>
               </div>
@@ -138,17 +148,17 @@
                   <div class="w-12 h-12 mx-auto rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:text-cyan-400 group-hover:border-cyan-500/50 group-hover:scale-105 transition-all">
                     <i data-lucide="upload-cloud" class="w-6 h-6"></i>
                   </div>
-                  <p class="text-xs text-slate-200 font-medium">Click to browse or drop cover image here</p>
-                  <p class="text-[10px] text-slate-400 font-mono">Max 8 MP &bull; Lossless PNG output</p>
+                  <p class="text-xs text-slate-200 font-medium">Klik untuk memilih atau tarik gambar ke sini</p>
+                  <p class="text-[10px] text-slate-400 font-mono">Maks 32 MB &bull; Maks 8 MP &bull; Output Lossless PNG</p>
                 </div>
                 <div id="encode-dropzone-preview" class="hidden flex items-center space-x-3.5 p-2 bg-slate-900/90 rounded-xl border border-slate-700">
-                  <img id="encode-preview-img" class="w-14 h-14 object-cover rounded-lg border border-cyan-500/30 shadow-md" alt="Cover preview">
+                  <img id="encode-preview-img" class="w-14 h-14 object-cover rounded-lg border border-cyan-500/30 shadow-md" alt="Pratinjau Cover">
                   <div class="text-left text-xs space-y-0.5 flex-1 min-w-0">
                     <p id="encode-preview-name" class="font-medium text-slate-100 truncate">image.png</p>
                     <p id="encode-preview-dims" class="text-cyan-400 font-mono text-[11px]">0 x 0 px</p>
                     <button type="button" id="btn-clear-encode" class="text-[11px] text-rose-400 hover:text-rose-300 flex items-center space-x-1 pt-0.5 transition-colors">
                       <i data-lucide="x-circle" class="w-3 h-3"></i>
-                      <span>Remove image</span>
+                      <span>Hapus gambar</span>
                     </button>
                   </div>
                 </div>
@@ -159,7 +169,7 @@
             <div class="space-y-1.5">
               <label class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
                 <i data-lucide="cpu" class="w-3.5 h-3.5 text-cyan-400"></i>
-                <span>Embedding Domain</span>
+                <span>Domain Penyisipan (Pilih Metode)</span>
               </label>
               <div class="grid grid-cols-2 gap-3">
                 <label class="relative flex flex-col p-3 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer hover:border-cyan-400 transition-all has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/50 has-[:checked]:shadow-md has-[:checked]:shadow-cyan-500/10">
@@ -168,7 +178,7 @@
                     <span class="text-xs font-bold text-white">PRNG-LSB</span>
                     <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-sm shadow-cyan-400"></span>
                   </div>
-                  <span class="text-[10px] text-slate-400 mt-1 leading-snug">High capacity &bull; Scattered &bull; Fragile to edits</span>
+                  <span class="text-[10px] text-slate-400 mt-1 leading-snug">Kapasitas sangat besar &bull; Bit diacak PRNG &bull; Rapuh jika diedit/JPEG</span>
                 </label>
                 <label class="relative flex flex-col p-3 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer hover:border-emerald-400 transition-all has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-950/40 has-[:checked]:shadow-md has-[:checked]:shadow-emerald-500/10">
                   <input type="radio" name="encode-mode" value="robust" class="sr-only">
@@ -176,7 +186,7 @@
                     <span class="text-xs font-bold text-white">Robust DCT+ECC</span>
                     <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400"></span>
                   </div>
-                  <span class="text-[10px] text-slate-400 mt-1 leading-snug">JPEG/Noise immune &bull; QIM &plus; Reed-Solomon</span>
+                  <span class="text-[10px] text-slate-400 mt-1 leading-snug">Kapasitas lebih kecil &bull; Tahan JPEG/Noise &bull; QIM + Reed-Solomon</span>
                 </label>
               </div>
             </div>
@@ -186,7 +196,7 @@
               <div class="flex justify-between text-xs font-mono">
                 <span class="text-slate-400 flex items-center space-x-1.5">
                   <i data-lucide="database" class="w-3.5 h-3.5 text-slate-500"></i>
-                  <span>Payload Budget:</span>
+                  <span>Kuota Kapasitas Payload:</span>
                 </span>
                 <span id="capacity-label" class="text-cyan-400 font-bold">0 / 0 bytes</span>
               </div>
@@ -194,8 +204,9 @@
                 <div id="capacity-bar" class="bg-cyan-500 h-full w-0 rounded-full transition-all duration-300"></div>
               </div>
               <p id="capacity-overhead-note" class="text-[10px] font-mono text-slate-400">
-                Raw UTF-8 mode (0B crypto envelope). Add Stego-Key to enable AES-256-GCM.
+                Mode UTF-8 mentah (0B crypto envelope). Isi Stego-Key untuk mengaktifkan enkripsi AES-256-GCM.
               </p>
+              <p id="capacity-mode-compare" class="hidden text-[10px] font-mono text-slate-400 pt-1 border-t border-slate-800/80"></p>
             </div>
 
             <!-- Secret Message -->
@@ -203,14 +214,14 @@
               <div class="flex justify-between items-center text-xs font-mono">
                 <label for="encode-message" class="text-slate-300 font-semibold flex items-center space-x-1.5">
                   <i data-lucide="file-text" class="w-3.5 h-3.5 text-cyan-400"></i>
-                  <span>Secret Message</span>
+                  <span>Pesan Rahasia (Secret Message)</span>
                 </label>
                 <div class="flex items-center space-x-2">
-                  <span id="message-char-count" class="text-[11px] font-mono text-slate-400">0 chars (0 B)</span>
-                  <button type="button" id="btn-clear-message" class="text-[10px] text-slate-500 hover:text-slate-200 transition-colors">Clear</button>
+                  <span id="message-char-count" class="text-[11px] font-mono text-slate-400">0 karakter (0 B)</span>
+                  <button type="button" id="btn-clear-message" class="text-[10px] text-slate-500 hover:text-slate-200 transition-colors">Hapus</button>
                 </div>
               </div>
-              <textarea id="encode-message" rows="3" placeholder="Type confidential data or paste secret text to embed..." class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono resize-none"></textarea>
+              <textarea id="encode-message" rows="3" placeholder="Ketik pesan rahasia atau data sensitif yang ingin disembunyikan..." class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono resize-none"></textarea>
             </div>
 
             <!-- Encryption Key + Strength Meter -->
@@ -218,20 +229,20 @@
               <div class="flex justify-between items-center text-xs font-mono">
                 <label for="encode-key" class="text-slate-300 font-semibold flex items-center space-x-1.5">
                   <i data-lucide="key" class="w-3.5 h-3.5 text-cyan-400"></i>
-                  <span>Stego-Key (AES-256-GCM)</span>
+                  <span>Stego-Key / Password (AES-256-GCM)</span>
                 </label>
-                <span class="text-[10px] text-cyan-400/90 font-mono">+49B AAD Envelope</span>
+                <span class="text-[10px] text-cyan-400/90 font-mono">+49B Envelope AAD</span>
               </div>
               <div class="relative">
-                <input type="password" id="encode-key" autocomplete="new-password" placeholder="Optional key (enables encryption + keyed LSB scatter)" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono pr-10">
-                <button type="button" id="btn-toggle-encode-key" class="absolute right-3 top-3 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Toggle key visibility">
+                <input type="password" id="encode-key" autocomplete="new-password" placeholder="Opsional: jika diisi, pesan dienkripsi AES-256 & posisi LSB diacak kunci" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono pr-10">
+                <button type="button" id="btn-toggle-encode-key" class="absolute right-3 top-3 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Tampilkan atau sembunyikan Stego-Key">
                   <i data-lucide="eye" class="w-4 h-4"></i>
                 </button>
               </div>
               <div id="encode-key-strength-wrap" class="hidden space-y-1">
                 <div class="flex justify-between items-center text-[10px] font-mono">
-                  <span class="text-slate-400">Key Entropy Strength</span>
-                  <span id="encode-key-strength-label" class="text-amber-400 font-bold">Weak (0 bits)</span>
+                  <span class="text-slate-400">Kekuatan Entropi Kunci</span>
+                  <span id="encode-key-strength-label" class="text-amber-400 font-bold">Lemah (0 bits)</span>
                 </div>
                 <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
                   <div id="encode-key-strength-bar" class="h-full w-0 bg-amber-400 transition-all duration-300"></div>
@@ -239,10 +250,13 @@
               </div>
             </div>
 
+            <!-- Persistent Alert Box for Encode Validation / Errors -->
+            <div id="encode-alert-box" class="hidden rounded-xl p-3 text-xs font-mono border space-y-1" role="alert"></div>
+
             <!-- Action Button -->
             <button type="button" id="btn-run-encode" class="w-full cyber-btn-primary text-slate-950 font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl flex items-center justify-center space-x-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
               <i data-lucide="shield-plus" class="w-4 h-4"></i>
-              <span>Embed &amp; Generate Stego</span>
+              <span>Sisipkan Pesan &amp; Buat Stego-PNG</span>
             </button>
 
           </div>
@@ -256,16 +270,16 @@
             <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-800/80 pb-3">
               <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-emerald-400 flex items-center space-x-2">
                 <i data-lucide="activity" class="w-4 h-4"></i>
-                <span>Fidelity Analysis &amp; Visual Inspector</span>
+                <span>Analisis Kualitas &amp; Inspeksi Visual</span>
               </h2>
               <div class="flex items-center gap-2">
                 <button type="button" id="btn-toggle-heatmap" class="hidden px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/35 hover:bg-amber-500/25 flex items-center space-x-1.5 transition-all">
                   <i data-lucide="flame" class="w-3.5 h-3.5"></i>
-                  <span>25x Residual Map</span>
+                  <span>Peta Selisih 25x</span>
                 </button>
                 <a id="btn-download-stego" href="#" download="stego_image.png" class="hidden bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 px-3.5 py-1.5 rounded-xl text-xs font-mono font-semibold flex items-center space-x-1.5 transition-all shadow-md shadow-emerald-500/10">
                   <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                  <span>Download PNG</span>
+                  <span>Unduh PNG</span>
                 </a>
               </div>
             </div>
@@ -275,17 +289,17 @@
               <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 text-center hover:border-slate-700 transition-all">
                 <p class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">MSE (Error)</p>
                 <p id="metric-mse" class="text-base font-extrabold font-mono text-slate-100 mt-0.5">&mdash;</p>
-                <span class="text-[9px] text-slate-500">Lower is better</span>
+                <span class="text-[9px] text-slate-500">Makin kecil makin mirip asli</span>
               </div>
               <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 text-center hover:border-slate-700 transition-all">
                 <p class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">PSNR (dB)</p>
                 <p id="metric-psnr" class="text-base font-extrabold font-mono text-cyan-400 mt-0.5">&mdash;</p>
-                <span class="text-[9px] text-slate-500">&gt; 40 dB = Imperceptible</span>
+                <span class="text-[9px] text-slate-500">&gt; 40 dB = Tak kasat mata</span>
               </div>
               <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 text-center hover:border-slate-700 transition-all">
-                <p class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">SSIM (Index)</p>
+                <p class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">SSIM (Struktur)</p>
                 <p id="metric-ssim" class="text-base font-extrabold font-mono text-emerald-400 mt-0.5">&mdash;</p>
-                <span class="text-[9px] text-slate-500">1.0 = Identical</span>
+                <span class="text-[9px] text-slate-500">1.0 = Identik sempurna</span>
               </div>
             </div>
 
@@ -294,14 +308,14 @@
             <!-- Comparison Slider View -->
             <div id="slider-view-wrap" class="space-y-2">
               <div class="flex justify-between items-center text-xs font-mono text-slate-400 px-1">
-                <span class="flex items-center space-x-1"><span class="w-2 h-2 rounded-full bg-cyan-400"></span><span>Cover (Original)</span></span>
-                <span class="text-cyan-400 font-semibold tracking-wide">&larr; Drag Slider to Inspect &rarr;</span>
+                <span class="flex items-center space-x-1"><span class="w-2 h-2 rounded-full bg-cyan-400"></span><span>Cover (Asli)</span></span>
+                <span class="text-cyan-400 font-semibold tracking-wide">&larr; Geser Slider untuk Bandingkan &rarr;</span>
                 <span class="flex items-center space-x-1"><span>Stego Image</span><span class="w-2 h-2 rounded-full bg-emerald-400"></span></span>
               </div>
               <div id="comparison-slider" class="relative w-full h-72 bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 select-none shadow-inner">
-                <img id="img-stego-view" class="absolute inset-0 w-full h-full object-contain pointer-events-none" alt="Stego Image">
+                <img id="img-stego-view" class="absolute inset-0 w-full h-full object-contain pointer-events-none" alt="Gambar Stego">
                 <div id="img-cover-clip" class="absolute inset-0 pointer-events-none">
-                  <img id="img-cover-view" class="w-full h-full object-contain" alt="Cover Image">
+                  <img id="img-cover-view" class="w-full h-full object-contain" alt="Gambar Cover Asli">
                 </div>
                 <div id="slider-handle" class="absolute top-0 bottom-0 w-1 bg-cyan-400 cursor-ew-resize flex items-center justify-center" style="left: 50%;">
                   <div class="w-7 h-7 rounded-full bg-cyan-400 text-black flex items-center justify-center shadow-lg shadow-cyan-400/50 hover:scale-110 transition-transform">
@@ -314,29 +328,29 @@
             <!-- Residual Heatmap View -->
             <div id="heatmap-view-wrap" class="hidden space-y-2">
               <div class="flex justify-between items-center text-xs font-mono px-1">
-                <span class="text-amber-300 font-semibold">25&times; Amplified Difference Map (Inferno Palette)</span>
-                <span id="heatmap-stats-badge" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300">0 px changed</span>
+                <span class="text-amber-300 font-semibold">Peta Selisih Piksel 25&times; (Area terang = piksel yang dimodifikasi)</span>
+                <span id="heatmap-stats-badge" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300">0 px berubah</span>
               </div>
               <div class="w-full h-72 bg-slate-950 rounded-2xl overflow-hidden border border-amber-500/30 flex items-center justify-center p-2 shadow-inner">
-                <img id="img-heatmap-view" class="max-h-full max-w-full object-contain rounded-lg" alt="25x Amplified Residual Heatmap">
+                <img id="img-heatmap-view" class="max-h-full max-w-full object-contain rounded-lg" alt="Peta Selisih Residual 25x">
               </div>
             </div>
 
             <!-- One-Click Cross-Tab Pipeline Bar -->
             <div id="encode-pipeline-bar" class="hidden pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
-              <span class="text-[11px] font-mono text-slate-400">One-Click Pipeline:</span>
+              <span class="text-[11px] font-mono text-slate-400">Uji Langsung Hasil Stego:</span>
               <div class="flex flex-wrap gap-2">
                 <button type="button" id="btn-send-to-decode" class="px-3 py-1.5 rounded-xl text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 hover:bg-cyan-500/25 flex items-center space-x-1.5 transition-all">
                   <i data-lucide="unlock" class="w-3.5 h-3.5"></i>
-                  <span>Verify in Decode</span>
+                  <span>Verifikasi di Decode</span>
                 </button>
                 <button type="button" id="btn-send-to-bitplanes" class="px-3 py-1.5 rounded-xl text-[11px] font-mono font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 hover:bg-indigo-500/25 flex items-center space-x-1.5 transition-all">
                   <i data-lucide="layers" class="w-3.5 h-3.5"></i>
-                  <span>Inspect Bitplanes</span>
+                  <span>Inspeksi Bitplane</span>
                 </button>
                 <button type="button" id="btn-send-to-attack" class="px-3 py-1.5 rounded-xl text-[11px] font-mono font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/35 hover:bg-rose-500/25 flex items-center space-x-1.5 transition-all">
                   <i data-lucide="flame" class="w-3.5 h-3.5"></i>
-                  <span>Attack in Lab</span>
+                  <span>Serang di Robustness Lab</span>
                 </button>
               </div>
             </div>
@@ -345,27 +359,27 @@
 
           <!-- Step-by-Step Bit Insertion Visualizer -->
           <div id="visualizer-card" class="glass-panel rounded-2xl p-6 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
               <div class="flex items-center space-x-2">
-                <div class="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center">
+                <div class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center">
                   <i data-lucide="binary" class="w-4 h-4"></i>
                 </div>
                 <div>
                   <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-slate-100">Step-by-Step Bit Animator</h2>
-                  <p class="text-[10px] text-slate-400 font-mono">Microscopic trace of spatial LSB or DCT-QIM modulation</p>
+                  <p class="text-[11px] text-slate-400 font-mono">Penjelasan bertahap: Teks &rarr; Bit Biner &rarr; Modulasi Piksel/DCT &rarr; Stego PNG</p>
                 </div>
               </div>
 
               <!-- Player Controls -->
               <div class="flex items-center space-x-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
-                <button type="button" id="anim-prev" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors" title="Previous Stage" aria-label="Previous Stage">
+                <button type="button" id="anim-prev" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors" title="Tahap Sebelumnya" aria-label="Tahap Sebelumnya">
                   <i data-lucide="skip-back" class="w-3.5 h-3.5"></i>
                 </button>
                 <button type="button" id="anim-play" class="px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 text-xs font-mono font-bold flex items-center space-x-1.5 transition-all shadow-sm shadow-cyan-500/20">
                   <i id="anim-play-icon" data-lucide="play" class="w-3.5 h-3.5"></i>
                   <span id="anim-play-text">Play</span>
                 </button>
-                <button type="button" id="anim-next" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors" title="Next Stage" aria-label="Next Stage">
+                <button type="button" id="anim-next" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors" title="Tahap Berikutnya" aria-label="Tahap Berikutnya">
                   <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
@@ -373,17 +387,23 @@
 
             <!-- Stages Breadcrumbs -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[11px] font-mono">
-              <button type="button" id="stage-tab-1" data-stage="1" class="stage-tab py-2 px-1 rounded-xl bg-cyan-500/10 border border-cyan-500/40 text-cyan-300 font-bold transition-all cursor-pointer">1. Payload &rarr; Bits</button>
-              <button type="button" id="stage-tab-2" data-stage="2" class="stage-tab py-2 px-1 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400 transition-all cursor-pointer">2. Carrier Sampling</button>
-              <button type="button" id="stage-tab-3" data-stage="3" class="stage-tab py-2 px-1 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400 transition-all cursor-pointer">3. Bit Modulation</button>
+              <button type="button" id="stage-tab-1" data-stage="1" class="stage-tab py-2 px-1 rounded-xl bg-cyan-500/10 border border-cyan-500/40 text-cyan-300 font-bold transition-all cursor-pointer">1. Pesan &rarr; Bit</button>
+              <button type="button" id="stage-tab-2" data-stage="2" class="stage-tab py-2 px-1 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400 transition-all cursor-pointer">2. Sampel Media</button>
+              <button type="button" id="stage-tab-3" data-stage="3" class="stage-tab py-2 px-1 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400 transition-all cursor-pointer">3. Modulasi Bit</button>
               <button type="button" id="stage-tab-4" data-stage="4" class="stage-tab py-2 px-1 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400 transition-all cursor-pointer">4. Stego Canvas</button>
             </div>
 
+            <div id="anim-stage-status" class="flex items-center justify-between text-[10px] font-mono text-slate-400 px-1">
+              <span>Status: Menunggu proses Encode</span>
+              <span>Klik tahap 1&ndash;4 atau tekan Play</span>
+            </div>
+
             <!-- Animator Container -->
-            <div id="anim-stage-container" class="bg-slate-950/90 rounded-xl p-4 border border-slate-800/80 min-h-[150px] flex flex-col justify-center font-mono text-xs">
+            <div id="anim-stage-container" class="bg-slate-950/90 rounded-xl p-4 border border-slate-800/80 min-h-[180px] flex flex-col justify-center font-mono text-xs">
               <div class="text-center py-6 space-y-2">
                 <i data-lucide="sparkles" class="w-6 h-6 mx-auto text-slate-600 animate-pulse"></i>
-                <p class="text-slate-500 italic">Run an encoding job on the left panel to generate interactive step-by-step bitstream animation.</p>
+                <p class="text-slate-400">Jalankan proses <strong class="text-cyan-300">Encode</strong> di panel kiri untuk melihat animasi &amp; penjelasan proses penyisipan bit secara detail.</p>
+                <p class="text-[11px] text-slate-500">Anda bisa berpindah tahap 1&ndash;4 secara manual atau menekan tombol Play.</p>
               </div>
             </div>
           </div>
@@ -396,24 +416,29 @@
     <section id="section-decode" class="tab-content hidden space-y-6">
       <div class="max-w-3xl mx-auto glass-panel rounded-2xl p-7 space-y-6">
 
-        <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
           <div class="flex items-center space-x-2.5">
             <div class="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center">
               <i data-lucide="unlock" class="w-4 h-4"></i>
             </div>
             <div>
-              <h2 class="text-base font-bold text-white font-mono uppercase tracking-wider">Payload Extraction Engine</h2>
-              <p class="text-xs text-slate-400 font-mono">Decode, verify AES-GCM tag &amp; inspect Reed-Solomon ECC telemetry</p>
+              <h2 class="text-base font-bold text-white font-mono uppercase tracking-wider">Mesin Ekstraksi Pesan (Decode)</h2>
+              <p class="text-xs text-slate-400 font-mono">Ekstrak pesan rahasia, verifikasi integritas AES-GCM &amp; cek statistik Reed-Solomon ECC</p>
             </div>
           </div>
-          <span class="px-2.5 py-1 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700">Auto-Detect Compatible</span>
+          <span class="px-2.5 py-1 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700">Auto-Detect Mode Aktif</span>
+        </div>
+
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 space-y-1">
+          <p class="font-mono text-[11px] text-cyan-300 font-bold">Panduan Singkat Ekstraksi:</p>
+          <p class="text-[11px] text-slate-400 leading-relaxed">Unggah <strong class="text-slate-200">Stego-PNG</strong> hasil Encode/Attack. Jika saat Encode Anda memakai Stego-Key, masukkan password yang sama persis. Sistem mendukung <strong class="text-slate-200">Auto-Detect</strong> antara mode LSB dan Robust.</p>
         </div>
 
         <!-- Decode Stego Dropzone -->
         <div class="space-y-1.5">
           <label class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
             <i data-lucide="file-check" class="w-3.5 h-3.5 text-cyan-400"></i>
-            <span>Upload Stego-Image (Lossless PNG)</span>
+            <span>Unggah Stego-Image (Wajib Lossless PNG)</span>
           </label>
           <div id="decode-dropzone" class="border-2 border-dashed border-slate-700 hover:border-cyan-400 rounded-2xl p-5 text-center cursor-pointer transition-all bg-slate-950/40 hover:bg-cyan-950/10 group">
             <input type="file" id="decode-image-input" accept="image/png,image/jpeg,image/bmp,image/webp" class="hidden">
@@ -421,16 +446,16 @@
               <div class="w-12 h-12 mx-auto rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:text-cyan-400 group-hover:scale-105 transition-all">
                 <i data-lucide="file-search" class="w-6 h-6"></i>
               </div>
-              <p class="text-xs text-slate-200 font-medium">Click to upload or drag &amp; drop stego-image here</p>
-              <p class="text-[10px] text-slate-400 font-mono">Must be the uncompressed PNG generated from Encode or Attack tab</p>
+              <p class="text-xs text-slate-200 font-medium">Klik untuk unggah atau tarik Stego-Image ke sini</p>
+              <p class="text-[10px] text-slate-400 font-mono">Maks 32 MB &bull; Gunakan PNG tanpa kompresi ulang (jangan via WhatsApp/JPEG)</p>
             </div>
             <div id="decode-dropzone-preview" class="hidden flex items-center space-x-3.5 p-2 bg-slate-900/90 rounded-xl border border-slate-700">
-              <img id="decode-preview-img" class="w-14 h-14 object-cover rounded-lg border border-cyan-500/30" alt="Stego preview">
+              <img id="decode-preview-img" class="w-14 h-14 object-cover rounded-lg border border-cyan-500/30" alt="Pratinjau Stego">
               <div class="text-left text-xs space-y-0.5 flex-1 min-w-0">
                 <p id="decode-preview-name" class="font-medium text-slate-100 truncate">stego.png</p>
                 <button type="button" id="btn-clear-decode" class="text-[11px] text-rose-400 hover:text-rose-300 flex items-center space-x-1 pt-0.5">
                   <i data-lucide="x-circle" class="w-3 h-3"></i>
-                  <span>Change image</span>
+                  <span>Ganti gambar</span>
                 </button>
               </div>
             </div>
@@ -441,16 +466,16 @@
         <div class="space-y-1.5">
           <label class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
             <i data-lucide="radio" class="w-3.5 h-3.5 text-cyan-400"></i>
-            <span>Extraction Domain</span>
+            <span>Domain Ekstraksi (Otomatis berpindah jika berbeda)</span>
           </label>
           <div class="grid grid-cols-2 gap-3">
             <label class="flex items-center space-x-2.5 p-3 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/40 transition-all">
               <input type="radio" name="decode-mode" value="lsb" checked class="text-cyan-500">
-              <span class="text-xs font-mono font-medium text-slate-200">LSB Spatial Mode</span>
+              <span class="text-xs font-mono font-medium text-slate-200">Mode LSB Spasial</span>
             </label>
             <label class="flex items-center space-x-2.5 p-3 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/40 transition-all">
               <input type="radio" name="decode-mode" value="robust" class="text-cyan-500">
-              <span class="text-xs font-mono font-medium text-slate-200">Robust DCT+ECC Mode</span>
+              <span class="text-xs font-mono font-medium text-slate-200">Mode Robust DCT+ECC</span>
             </label>
           </div>
         </div>
@@ -459,20 +484,23 @@
         <div class="space-y-1.5">
           <label for="decode-key" class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
             <i data-lucide="shield-check" class="w-3.5 h-3.5 text-cyan-400"></i>
-            <span>Stego-Key / Password (if encrypted)</span>
+            <span>Stego-Key / Password (jika pesan terenkripsi)</span>
           </label>
           <div class="relative">
-            <input type="password" id="decode-key" autocomplete="current-password" placeholder="Enter password used during encoding" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono pr-10">
-            <button type="button" id="btn-toggle-decode-key" class="absolute right-3 top-3 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Toggle decode key visibility">
+            <input type="password" id="decode-key" autocomplete="current-password" placeholder="Masukkan password yang sama dengan saat proses Encode" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono pr-10">
+            <button type="button" id="btn-toggle-decode-key" class="absolute right-3 top-3 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Tampilkan atau sembunyikan password decode">
               <i data-lucide="eye" class="w-4 h-4"></i>
             </button>
           </div>
         </div>
 
+        <!-- Persistent Alert Box for Decode Validation / Errors -->
+        <div id="decode-alert-box" class="hidden rounded-xl p-3 text-xs font-mono border space-y-1" role="alert"></div>
+
         <!-- Submit Button -->
         <button type="button" id="btn-run-decode" class="w-full cyber-btn-primary text-slate-950 font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl flex items-center justify-center space-x-2.5 cursor-pointer disabled:opacity-50">
           <i data-lucide="key-round" class="w-4 h-4"></i>
-          <span>Extract Secret Payload</span>
+          <span>Ekstrak Pesan Rahasia</span>
         </button>
 
         <!-- Result Box -->
@@ -480,7 +508,7 @@
           <div class="flex flex-wrap justify-between items-center gap-2 text-xs font-mono border-b border-slate-800/80 pb-2">
             <span class="text-slate-300 font-bold flex items-center space-x-1.5">
               <i data-lucide="terminal" class="w-3.5 h-3.5 text-cyan-400"></i>
-              <span>Decoded Plaintext:</span>
+              <span>Hasil Pesan Terekstrak:</span>
             </span>
             <div id="decode-telemetry-row" class="flex flex-wrap items-center gap-1.5">
               <span id="decode-mode-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">LSB</span>
@@ -492,11 +520,11 @@
           <div class="flex justify-end gap-2">
             <button type="button" id="btn-copy-decoded" class="px-3 py-1.5 rounded-xl text-[11px] font-mono bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 flex items-center space-x-1.5 transition-colors">
               <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-              <span>Copy Text</span>
+              <span>Salin Teks</span>
             </button>
             <button type="button" id="btn-save-decoded" class="px-3 py-1.5 rounded-xl text-[11px] font-mono bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 flex items-center space-x-1.5 transition-colors">
               <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-              <span>Save .txt</span>
+              <span>Simpan .txt</span>
             </button>
           </div>
         </div>
@@ -512,83 +540,90 @@
           <div>
             <h2 class="text-base font-bold text-white font-mono flex items-center space-x-2">
               <i data-lucide="layers" class="w-5 h-5 text-cyan-400"></i>
-              <span>Bitplane Slicing Decomposer (Planes 0 &mdash; 7)</span>
+              <span>Bitplane Slicing Decomposer (Lapisan Bit 0 &mdash; 7)</span>
             </h2>
-            <p class="text-xs text-slate-400 font-mono mt-1">Click any bitplane card to inspect in full-resolution Lightbox Zoom. Select Luma or individual R/G/B channels.</p>
+            <p class="text-xs text-slate-400 font-mono mt-1">Klik kartu bitplane mana saja untuk memperbesar (Lightbox Zoom). Pilih kanal Luma atau R / G / B.</p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-            <select id="bitplane-channel" class="cyber-input rounded-xl px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none" aria-label="Bitplane channel">
-              <option value="luma">Channel: Luma (Grayscale)</option>
-              <option value="r">Channel: Red (R)</option>
-              <option value="g">Channel: Green (G)</option>
-              <option value="b">Channel: Blue (B)</option>
+            <select id="bitplane-channel" class="cyber-input rounded-xl px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none" aria-label="Pilih kanal bitplane">
+              <option value="luma">Kanal: Luma (Grayscale)</option>
+              <option value="r">Kanal: Merah (R)</option>
+              <option value="g">Kanal: Hijau (G)</option>
+              <option value="b">Kanal: Biru (B)</option>
             </select>
             <div id="bitplanes-dropzone" class="bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 px-4 py-2 rounded-xl text-xs font-mono font-bold flex items-center space-x-2 cursor-pointer transition-all shadow-md shadow-cyan-500/10">
               <i data-lucide="upload" class="w-4 h-4"></i>
-              <span id="bitplane-file-name">Drop or Load Image</span>
+              <span id="bitplane-file-name">Unggah / Tarik Gambar</span>
               <input type="file" id="bitplane-image-input" accept="image/png,image/jpeg,image/bmp,image/webp" class="hidden">
             </div>
           </div>
         </div>
+
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-[11px] font-mono text-slate-400 leading-relaxed">
+          <strong class="text-cyan-300">Kenapa Bitplane penting?</strong> Setiap nilai piksel (0&ndash;255) tersusun atas 8 bit. <strong class="text-slate-200">Bit 0 (LSB)</strong> terlihat acak seperti derau (noise), sehingga perubahan bit di sini tidak disadari mata. Sebaliknya, <strong class="text-slate-200">Bit 7 (MSB)</strong> menyimpan kontur utama gambar.
+        </div>
+
+        <!-- Persistent Alert Box for Bitplanes -->
+        <div id="bitplane-alert-box" class="hidden rounded-xl p-3 text-xs font-mono border space-y-1" role="alert"></div>
 
         <!-- 8 Grid Cards -->
         <div id="bitplanes-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
           <div class="bitplane-placeholder text-center p-3.5 bg-slate-950/70 rounded-xl border border-slate-800 space-y-2">
             <div class="flex justify-between items-center text-[11px] font-mono">
               <span class="text-cyan-400 font-bold">Bit 0 (LSB)</span>
-              <span class="text-[9px] text-slate-500">Noise</span>
+              <span class="text-[9px] text-slate-500">Noise / Stego</span>
             </div>
-            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">No Image</div>
+            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">Belum Ada Gambar</div>
           </div>
           <div class="bitplane-placeholder text-center p-3.5 bg-slate-950/70 rounded-xl border border-slate-800 space-y-2">
             <div class="flex justify-between items-center text-[11px] font-mono">
               <span class="text-slate-300 font-bold">Bit 1</span>
               <span class="text-[9px] text-slate-500">Sub-Visual</span>
             </div>
-            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">No Image</div>
+            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">Belum Ada Gambar</div>
           </div>
           <div class="bitplane-placeholder text-center p-3.5 bg-slate-950/70 rounded-xl border border-slate-800 space-y-2">
             <div class="flex justify-between items-center text-[11px] font-mono">
               <span class="text-slate-300 font-bold">Bit 2</span>
-              <span class="text-[9px] text-slate-500">Texture</span>
+              <span class="text-[9px] text-slate-500">Tekstur</span>
             </div>
-            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">No Image</div>
+            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">Belum Ada Gambar</div>
           </div>
           <div class="bitplane-placeholder text-center p-3.5 bg-slate-950/70 rounded-xl border border-slate-800 space-y-2">
             <div class="flex justify-between items-center text-[11px] font-mono">
               <span class="text-slate-300 font-bold">Bit 3</span>
-              <span class="text-[9px] text-slate-500">Gradient</span>
+              <span class="text-[9px] text-slate-500">Gradasi</span>
             </div>
-            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">No Image</div>
+            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">Belum Ada Gambar</div>
           </div>
           <div class="bitplane-placeholder text-center p-3.5 bg-slate-950/70 rounded-xl border border-slate-800 space-y-2">
             <div class="flex justify-between items-center text-[11px] font-mono">
               <span class="text-slate-300 font-bold">Bit 4</span>
-              <span class="text-[9px] text-slate-500">Shading</span>
+              <span class="text-[9px] text-slate-500">Bayangan</span>
             </div>
-            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">No Image</div>
+            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">Belum Ada Gambar</div>
           </div>
           <div class="bitplane-placeholder text-center p-3.5 bg-slate-950/70 rounded-xl border border-slate-800 space-y-2">
             <div class="flex justify-between items-center text-[11px] font-mono">
               <span class="text-slate-300 font-bold">Bit 5</span>
-              <span class="text-[9px] text-slate-500">Shapes</span>
+              <span class="text-[9px] text-slate-500">Bentuk</span>
             </div>
-            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">No Image</div>
+            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">Belum Ada Gambar</div>
           </div>
           <div class="bitplane-placeholder text-center p-3.5 bg-slate-950/70 rounded-xl border border-slate-800 space-y-2">
             <div class="flex justify-between items-center text-[11px] font-mono">
               <span class="text-slate-300 font-bold">Bit 6</span>
-              <span class="text-[9px] text-slate-500">Edges</span>
+              <span class="text-[9px] text-slate-500">Tepi Objek</span>
             </div>
-            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">No Image</div>
+            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">Belum Ada Gambar</div>
           </div>
           <div class="bitplane-placeholder text-center p-3.5 bg-slate-950/70 rounded-xl border border-slate-800 space-y-2">
             <div class="flex justify-between items-center text-[11px] font-mono">
               <span class="text-cyan-400 font-bold">Bit 7 (MSB)</span>
-              <span class="text-[9px] text-slate-500">Structural</span>
+              <span class="text-[9px] text-slate-500">Struktural</span>
             </div>
-            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">No Image</div>
+            <div class="w-full aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 text-xs font-mono border border-slate-800/60">Belum Ada Gambar</div>
           </div>
         </div>
 
@@ -602,14 +637,14 @@
       <div class="glass-panel rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center space-x-2 px-2">
           <i data-lucide="swords" class="w-4 h-4 text-rose-400"></i>
-          <span class="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider">Lab Mode:</span>
+          <span class="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider">Mode Lab Uji Ketahanan:</span>
         </div>
         <div class="flex items-center space-x-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
           <button type="button" id="btn-lab-mode-single" class="px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 transition-all">
-            Single Target Attack
+            Uji 1 Gambar Stego (Single Target)
           </button>
           <button type="button" id="btn-lab-mode-benchmark" class="px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-slate-200 transition-all">
-            Head-to-Head Arena (LSB vs Robust)
+            Arena Adu Langsung (LSB vs Robust)
           </button>
         </div>
       </div>
@@ -623,9 +658,9 @@
             <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
               <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-rose-400 flex items-center space-x-2">
                 <i data-lucide="flame" class="w-4 h-4"></i>
-                <span>Attack Simulator</span>
+                <span>Simulator Serangan Citra</span>
               </h2>
-              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/30">14 Attacks</span>
+              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/30">14 Jenis Serangan</span>
             </div>
 
             <!-- Single Target Controls -->
@@ -639,13 +674,14 @@
                   <input type="file" id="attack-image-input" accept="image/png,image/jpeg,image/bmp,image/webp" class="hidden">
                   <div id="attack-dropzone-prompt" class="space-y-1.5 py-1">
                     <i data-lucide="crosshair" class="w-7 h-7 mx-auto text-slate-500 group-hover:text-rose-400 transition-colors"></i>
-                    <p class="text-xs text-slate-300">Click or drop stego-image to attack</p>
+                    <p class="text-xs text-slate-300">Klik atau tarik Stego-Image ke sini untuk diuji</p>
+                    <p class="text-[10px] text-slate-500 font-mono">Maks 32 MB &bull; Maks 8 MP</p>
                   </div>
                   <div id="attack-dropzone-preview" class="hidden flex items-center space-x-3 p-2 bg-slate-900 rounded-xl border border-slate-700">
-                    <img id="attack-preview-img" class="w-12 h-12 object-cover rounded-lg border border-rose-500/30" alt="Attack target preview">
+                    <img id="attack-preview-img" class="w-12 h-12 object-cover rounded-lg border border-rose-500/30" alt="Pratinjau Target Serangan">
                     <div class="text-left text-xs flex-1 min-w-0">
                       <p id="attack-preview-name" class="font-medium text-slate-200 truncate">stego.png</p>
-                      <button type="button" id="btn-clear-attack" class="text-[11px] text-rose-400 hover:text-rose-300">Remove</button>
+                      <button type="button" id="btn-clear-attack" class="text-[11px] text-rose-400 hover:text-rose-300">Hapus</button>
                     </div>
                   </div>
                 </div>
@@ -653,25 +689,25 @@
 
               <!-- Mode Selector for Recovery -->
               <div class="space-y-1.5">
-                <label class="text-xs font-mono text-slate-300 font-semibold">Recovery Mode to Test</label>
+                <label class="text-xs font-mono text-slate-300 font-semibold">Mode Ekstraksi yang Diuji</label>
                 <div class="grid grid-cols-2 gap-2.5">
                   <label class="flex items-center space-x-2 p-2.5 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-950/30">
                     <input type="radio" name="attack-mode" value="lsb" checked class="text-cyan-500">
-                    <span class="text-xs font-mono text-slate-200">LSB Mode</span>
+                    <span class="text-xs font-mono text-slate-200">Mode LSB</span>
                   </label>
                   <label class="flex items-center space-x-2 p-2.5 rounded-xl border border-slate-700 bg-slate-950/40 cursor-pointer has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-950/30">
                     <input type="radio" name="attack-mode" value="robust" class="text-emerald-500">
-                    <span class="text-xs font-mono text-slate-200">Robust Mode</span>
+                    <span class="text-xs font-mono text-slate-200">Mode Robust</span>
                   </label>
                 </div>
               </div>
 
               <!-- Key if encrypted -->
               <div class="space-y-1.5">
-                <label for="attack-key" class="text-xs font-mono text-slate-400 uppercase">Key (if encrypted)</label>
+                <label for="attack-key" class="text-xs font-mono text-slate-400 uppercase">Stego-Key (jika terenkripsi)</label>
                 <div class="relative">
-                  <input type="password" id="attack-key" placeholder="Optional" class="w-full cyber-input rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 font-mono pr-10">
-                  <button type="button" id="btn-toggle-attack-key" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Toggle attack key visibility">
+                  <input type="password" id="attack-key" placeholder="Opsional" class="w-full cyber-input rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 font-mono pr-10">
+                  <button type="button" id="btn-toggle-attack-key" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Tampilkan atau sembunyikan Stego-Key serangan">
                     <i data-lucide="eye" class="w-4 h-4"></i>
                   </button>
                 </div>
@@ -683,34 +719,35 @@
               <div class="space-y-1.5">
                 <label class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
                   <i data-lucide="image" class="w-3.5 h-3.5 text-cyan-400"></i>
-                  <span>Cover Image (Auto-encodes LSB &amp; Robust)</span>
+                  <span>Cover Image (Otomatis di-encode ke LSB &amp; Robust)</span>
                 </label>
                 <div id="bench-dropzone" class="border-2 border-dashed border-slate-700 hover:border-cyan-400/80 rounded-2xl p-4 text-center cursor-pointer transition-all bg-slate-950/40 hover:bg-cyan-950/10 group">
                   <input type="file" id="bench-image-input" accept="image/png,image/jpeg,image/bmp,image/webp" class="hidden">
                   <div id="bench-dropzone-prompt" class="space-y-1.5 py-1">
                     <i data-lucide="layers" class="w-7 h-7 mx-auto text-slate-500 group-hover:text-cyan-400 transition-colors"></i>
-                    <p class="text-xs text-slate-300">Click or drop cover image for Arena benchmark</p>
+                    <p class="text-xs text-slate-300">Klik atau tarik Cover Image untuk Arena komparasi</p>
+                    <p class="text-[10px] text-slate-500 font-mono">Pastikan pesan muat di kapasitas Robust DCT</p>
                   </div>
                   <div id="bench-dropzone-preview" class="hidden flex items-center space-x-3 p-2 bg-slate-900 rounded-xl border border-slate-700">
-                    <img id="bench-preview-img" class="w-12 h-12 object-cover rounded-lg border border-cyan-500/30" alt="Benchmark cover preview">
+                    <img id="bench-preview-img" class="w-12 h-12 object-cover rounded-lg border border-cyan-500/30" alt="Pratinjau Cover Benchmark">
                     <div class="text-left text-xs flex-1 min-w-0">
                       <p id="bench-preview-name" class="font-medium text-slate-200 truncate">cover.png</p>
-                      <button type="button" id="btn-clear-bench" class="text-[11px] text-rose-400 hover:text-rose-300">Remove</button>
+                      <button type="button" id="btn-clear-bench" class="text-[11px] text-rose-400 hover:text-rose-300">Hapus</button>
                     </div>
                   </div>
                 </div>
               </div>
 
               <div class="space-y-1.5">
-                <label for="bench-message" class="text-xs font-mono text-slate-300 font-semibold">Synchronized Test Payload</label>
-                <input type="text" id="bench-message" value="StegoLab_Arena_2026" placeholder="Payload embedded into both LSB & Robust..." class="w-full cyber-input rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 font-mono">
+                <label for="bench-message" class="text-xs font-mono text-slate-300 font-semibold">Pesan Uji Tersinkron</label>
+                <input type="text" id="bench-message" value="StegoLab_Arena_2026" placeholder="Pesan yang disisipkan ke LSB & Robust..." class="w-full cyber-input rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 font-mono">
               </div>
 
               <div class="space-y-1.5">
-                <label for="bench-key" class="text-xs font-mono text-slate-400 uppercase">Shared Stego-Key (Optional)</label>
+                <label for="bench-key" class="text-xs font-mono text-slate-400 uppercase">Stego-Key Bersama (Opsional)</label>
                 <div class="relative">
-                  <input type="password" id="bench-key" placeholder="Optional AES-256-GCM key" class="w-full cyber-input rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 font-mono pr-10">
-                  <button type="button" id="btn-toggle-bench-key" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Toggle benchmark key visibility">
+                  <input type="password" id="bench-key" placeholder="Opsional kunci AES-256-GCM" class="w-full cyber-input rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 font-mono pr-10">
+                  <button type="button" id="btn-toggle-bench-key" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-200 transition-colors" aria-label="Tampilkan atau sembunyikan kunci benchmark">
                     <i data-lucide="eye" class="w-4 h-4"></i>
                   </button>
                 </div>
@@ -721,22 +758,22 @@
             <div class="space-y-1.5 pt-1 border-t border-slate-800/80">
               <label for="attack-type" class="text-xs font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
                 <i data-lucide="zap" class="w-3.5 h-3.5 text-rose-400"></i>
-                <span>Distortion Type</span>
+                <span>Jenis Distorsi / Serangan</span>
               </label>
               <select id="attack-type" class="w-full cyber-input rounded-xl p-3 text-xs text-slate-100 font-mono focus:outline-none">
-                <option value="jpeg">Lossy JPEG Compression (Q-factor)</option>
-                <option value="gaussian_noise">Gaussian Noise (Additive White Noise)</option>
-                <option value="noise">Salt &amp; Pepper Impulse Noise</option>
+                <option value="jpeg">Kompresi JPEG Lossy (Q-factor)</option>
+                <option value="gaussian_noise">Gaussian Noise (Derau Acak)</option>
+                <option value="noise">Salt &amp; Pepper (Bintik Hitam-Putih)</option>
                 <option value="speckle">Multiplicative Speckle Noise</option>
-                <option value="gaussian_blur">Gaussian Low-Pass Filtering (Blur)</option>
-                <option value="median_blur">Median Non-linear Filter</option>
-                <option value="sharpen">Unsharp Masking (High-Pass Sharpen)</option>
-                <option value="brightness">Radiometric Shift (Brightness)</option>
-                <option value="contrast">Contrast Scaling</option>
+                <option value="gaussian_blur">Gaussian Blur (Low-Pass Filter)</option>
+                <option value="median_blur">Median Filter (Non-linear)</option>
+                <option value="sharpen">Unsharp Masking (Penajaman)</option>
+                <option value="brightness">Geser Kecerahan (Brightness)</option>
+                <option value="contrast">Skala Kontras (Contrast)</option>
                 <option value="histogram_eq">CLAHE Histogram Equalization</option>
-                <option value="resize">Geometric Downscale &amp; Upscale</option>
-                <option value="rotate">Slight Geometric Rotation</option>
-                <option value="crop">Center / Boundary Cropping</option>
+                <option value="resize">Resize (Perkecil lalu Perbesar)</option>
+                <option value="rotate">Rotasi Geometrik Ringan</option>
+                <option value="crop">Potong Tepi (Cropping)</option>
               </select>
             </div>
 
@@ -748,14 +785,17 @@
               <input type="range" id="attack-intensity" min="10" max="95" value="75" step="1" class="w-full accent-cyan-400 cursor-pointer">
             </div>
 
+            <!-- Persistent Alert Box for Robustness Lab -->
+            <div id="attack-alert-box" class="hidden rounded-xl p-3 text-xs font-mono border space-y-1" role="alert"></div>
+
             <!-- Action Buttons -->
             <button type="button" id="btn-run-attack" class="w-full cyber-btn-danger text-white font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl shadow-rose-600/20 flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50">
               <i data-lucide="flame" class="w-4 h-4"></i>
-              <span>Simulate Attack &amp; Test Recovery</span>
+              <span>Jalankan Serangan &amp; Uji Pemulihan</span>
             </button>
             <button type="button" id="btn-run-benchmark" class="hidden w-full cyber-btn-primary text-slate-950 font-black py-3 px-5 rounded-xl text-xs font-mono tracking-wider uppercase shadow-xl flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50">
               <i data-lucide="swords" class="w-4 h-4"></i>
-              <span>Launch Head-to-Head Arena</span>
+              <span>Mulai Arena LSB vs Robust</span>
             </button>
 
           </div>
@@ -769,38 +809,38 @@
             <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
               <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-cyan-400 flex items-center space-x-2">
                 <i data-lucide="crosshair" class="w-4 h-4"></i>
-                <span>Post-Attack Distortion Analysis</span>
+                <span>Analisis Kerusakan Pasca-Serangan</span>
               </h2>
-              <span id="attack-recovery-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">Pending Execution</span>
+              <span id="attack-recovery-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">Menunggu Eksekusi</span>
             </div>
 
             <div class="bg-slate-950 rounded-2xl p-3 border border-slate-800/80 h-72 flex items-center justify-center shadow-inner relative overflow-hidden">
-              <img id="attacked-preview-img" class="max-h-full max-w-full object-contain rounded-lg hidden shadow-lg" alt="Attacked Image">
+              <img id="attacked-preview-img" class="max-h-full max-w-full object-contain rounded-lg hidden shadow-lg" alt="Gambar Pasca Serangan">
               <div id="attacked-placeholder" class="text-center space-y-2">
                 <i data-lucide="shield-x" class="w-8 h-8 mx-auto text-slate-600"></i>
-                <p class="text-xs font-mono text-slate-500">Run an attack simulation on the left panel to inspect distorted canvas &amp; residual damage</p>
+                <p class="text-xs font-mono text-slate-500">Jalankan simulasi serangan di panel kiri untuk melihat gambar terdistorsi &amp; hasil pemulihan pesan</p>
               </div>
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center">
-                <p class="text-[9px] font-mono text-slate-400 uppercase">ATTACK MSE</p>
+                <p class="text-[9px] font-mono text-slate-400 uppercase">MSE Serangan</p>
                 <p id="attack-metric-mse" class="text-sm font-extrabold font-mono text-rose-400 mt-0.5">&mdash;</p>
               </div>
               <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center">
-                <p class="text-[9px] font-mono text-slate-400 uppercase">ATTACK PSNR</p>
+                <p class="text-[9px] font-mono text-slate-400 uppercase">PSNR Serangan</p>
                 <p id="attack-metric-psnr" class="text-sm font-extrabold font-mono text-cyan-300 mt-0.5">&mdash;</p>
               </div>
               <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center">
-                <p class="text-[9px] font-mono text-slate-400 uppercase">ATTACK SSIM</p>
+                <p class="text-[9px] font-mono text-slate-400 uppercase">SSIM Serangan</p>
                 <p id="attack-metric-ssim" class="text-sm font-extrabold font-mono text-slate-100 mt-0.5">&mdash;</p>
               </div>
-              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center">
-                <p class="text-[9px] font-mono text-slate-400 uppercase">PRE-ECC BER</p>
+              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center" title="Bit Error Rate mentah sebelum dikoreksi Reed-Solomon">
+                <p class="text-[9px] font-mono text-slate-400 uppercase">Pre-ECC BER</p>
                 <p id="attack-channel-ber" class="text-sm font-extrabold font-mono text-indigo-300 mt-0.5">&mdash;</p>
               </div>
-              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center col-span-2 sm:col-span-1">
-                <p class="text-[9px] font-mono text-slate-400 uppercase">POST-ECC BER</p>
+              <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 text-center col-span-2 sm:col-span-1" title="Bit Error Rate akhir setelah koreksi Reed-Solomon">
+                <p class="text-[9px] font-mono text-slate-400 uppercase">Post-ECC BER</p>
                 <p id="attack-metric-ber" class="text-sm font-extrabold font-mono text-amber-400 mt-0.5">&mdash;</p>
               </div>
             </div>
@@ -809,12 +849,12 @@
               <div class="flex flex-wrap justify-between items-center gap-2 text-xs font-mono">
                 <span class="text-slate-300 font-bold flex items-center space-x-1.5">
                   <i data-lucide="terminal" class="w-3.5 h-3.5 text-cyan-400"></i>
-                  <span>Extracted Message Post-Attack:</span>
+                  <span>Pesan Hasil Ekstraksi Pasca-Serangan:</span>
                 </span>
                 <span id="attack-ecc-summary" class="text-[10px] text-slate-400"></span>
               </div>
               <div id="attack-message-output" class="p-3.5 bg-slate-900 rounded-xl border border-slate-800 text-slate-200 font-mono text-xs whitespace-pre-wrap break-all min-h-[60px] leading-relaxed">
-                <span class="text-slate-500 italic">No attack executed yet...</span>
+                <span class="text-slate-500 italic">Belum ada serangan yang dijalankan...</span>
               </div>
             </div>
           </div>
@@ -824,27 +864,27 @@
             <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
               <h2 class="text-sm font-bold uppercase tracking-wider font-mono text-cyan-400 flex items-center space-x-2">
                 <i data-lucide="swords" class="w-4 h-4"></i>
-                <span>Head-to-Head Arena: Spatial LSB vs DCT+QIM+RS</span>
+                <span>Arena Adu Langsung: Spatial LSB vs DCT+QIM+RS</span>
               </h2>
-              <span class="text-[10px] font-mono text-slate-400">Synchronized Attack Seed</span>
+              <span class="text-[10px] font-mono text-slate-400">Seed Serangan Identik</span>
             </div>
 
             <div id="bench-verdict-banner" class="hidden p-3.5 rounded-xl border text-xs font-mono"></div>
 
             <div id="bench-empty-placeholder" class="text-center py-12 space-y-2 border border-dashed border-slate-800 rounded-2xl bg-slate-950/50">
               <i data-lucide="scale" class="w-8 h-8 mx-auto text-slate-600"></i>
-              <p class="text-xs font-mono text-slate-400">Select a cover image &amp; launch Head-to-Head Arena to benchmark both stego domains simultaneously.</p>
+              <p class="text-xs font-mono text-slate-400">Pilih Cover Image &amp; jalankan Arena untuk membandingkan ketahanan LSB vs Robust secara bersamaan.</p>
             </div>
 
             <div id="bench-cards-grid" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
               <!-- LSB Arena Card -->
               <div class="bg-slate-950/80 rounded-2xl p-4 border border-slate-800 space-y-3">
                 <div class="flex justify-between items-center">
-                  <span class="text-xs font-mono font-bold text-cyan-300">PRNG-LSB Spatial</span>
+                  <span class="text-xs font-mono font-bold text-cyan-300">PRNG-LSB Spasial</span>
                   <span id="bench-lsb-status" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-400">&mdash;</span>
                 </div>
                 <div class="h-40 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-center overflow-hidden p-1">
-                  <img id="bench-lsb-img" class="max-h-full max-w-full object-contain" alt="Attacked LSB Stego">
+                  <img id="bench-lsb-img" class="max-h-full max-w-full object-contain" alt="Stego LSB Pasca Serangan">
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-[10px] font-mono">
                   <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
@@ -874,7 +914,7 @@
                   <span id="bench-robust-status" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-400">&mdash;</span>
                 </div>
                 <div class="h-40 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-center overflow-hidden p-1">
-                  <img id="bench-robust-img" class="max-h-full max-w-full object-contain" alt="Attacked Robust Stego">
+                  <img id="bench-robust-img" class="max-h-full max-w-full object-contain" alt="Stego Robust Pasca Serangan">
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-[10px] font-mono">
                   <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
@@ -912,21 +952,21 @@
     <div class="relative z-10 w-full max-w-2xl glass-panel rounded-2xl p-5 space-y-4 border border-cyan-500/40 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <div>
-          <h3 id="bitplane-modal-title" class="text-sm font-mono font-bold text-cyan-300">Bitplane Zoom</h3>
+          <h3 id="bitplane-modal-title" class="text-sm font-mono font-bold text-cyan-300">Perbesar Bitplane</h3>
           <p id="bitplane-modal-desc" class="text-[11px] font-mono text-slate-400"></p>
         </div>
         <div class="flex items-center gap-2">
           <a id="bitplane-modal-download" href="#" download="bitplane.png" class="px-3 py-1.5 rounded-xl text-xs font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 hover:bg-cyan-500/25 flex items-center space-x-1.5">
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
-            <span>Save Plane</span>
+            <span>Simpan PNG</span>
           </a>
-          <button type="button" id="bitplane-modal-close" class="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700" aria-label="Close modal">
+          <button type="button" id="bitplane-modal-close" class="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700" aria-label="Tutup modal">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
       </div>
       <div class="bg-slate-950 rounded-xl border border-slate-800 p-3 flex items-center justify-center max-h-[70vh] overflow-hidden">
-        <img id="bitplane-modal-img" class="max-h-[64vh] max-w-full object-contain rounded" alt="Bitplane full-size view">
+        <img id="bitplane-modal-img" class="max-h-[64vh] max-w-full object-contain rounded" alt="Tampilan penuh Bitplane">
       </div>
     </div>
   </div>
@@ -939,10 +979,10 @@
     <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2">
       <div class="flex items-center space-x-2">
         <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
-        <span>StegoLab v4.0 &bull; Dual-Domain Steganography &amp; Robustness Research Suite</span>
+        <span>StegoLab v4.0 &bull; Laboratorium Steganografi Dual-Domain &amp; Ketahanan Citra</span>
       </div>
       <div class="text-[11px] text-slate-400">
-        Localhost Engine &bull; Zero CDN Dependency &bull; AES-256-GCM (600k PBKDF2) &bull; Reed-Solomon
+        Berjalan Lokal (Offline) &bull; Zero CDN &bull; AES-256-GCM (600k PBKDF2) &bull; Reed-Solomon
       </div>
     </div>
   </footer>

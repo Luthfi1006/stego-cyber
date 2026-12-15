@@ -515,6 +515,21 @@ app.updateKeyStrengthUI();
 app.updateCapacityUI();
 assert.strictEqual(document.getElementById('capacity-label').textContent, '54 / 500 bytes');
 assert(document.getElementById('capacity-overhead-note').textContent.includes('49B AES-256-GCM'));
+
+// 4b. Test inline alert warning when payload exceeds capacity or uniform cover is loaded
+app.state.encodeFile = { name: 'cover.png', size: 1024 };
+app.state.lsbCapacity = 500;
+app.state.robustCapacity = 20;
+app.state.maxCapacity = 20;
+app.state.isUniformColor = false;
+document.getElementById('encode-message').value = 'A'.repeat(60);
+document.getElementById('encode-key').value = '';
+app.updateCapacityUI();
+assert(document.getElementById('encode-alert-box').innerHTML.includes('Melebihi Kapasitas') || document.getElementById('encode-alert-box').innerHTML.includes('Terlalu Besar'));
+app.state.isUniformColor = true;
+app.updateCapacityUI();
+app.state.encodeFile = null;
+app.state.isUniformColor = false;
 // 5. Test initApp, switchTab, switchLabMode, renderEncodeResult, renderBitplanes, renderAttackResult & renderBenchmarkResult
 app.initApp();
 app.switchTab('robustness');
@@ -579,18 +594,46 @@ app.renderBenchmarkResult({
 });
 assert(document.getElementById('bench-verdict-banner').textContent.includes('WINNER: Robust'));
 
-// 6. Regression: a recovery failure (HTTP 200 + decode_status 'fail') must still
-//    render the attacked image + metrics, not abort like a transport error.
+// 6. Regression: submitAttack clears stale recovered text when subsequent attack fails,
+//    and still renders the attacked image + metrics on HTTP 200 + decode_status 'fail'.
 (async () => {
   app.state.attackFile = { name: 'stego.png' };
-  document.getElementById('attack-type').value = 'gaussian_noise';
-  document.getElementById('attack-intensity').value = '25';
-  global.fetch = async () => ({
+  document.getElementById('attack-type').value = 'jpeg';
+  document.getElementById('attack-intensity').value = '80';
+  global.FormData = class { append() {} };
+
+  let nextResponse = {
     ok: true,
     status: 200,
     json: async () => ({
-      attacked_image_base64: 'QUJD',
-      attack_metrics: { mse: 812.5, psnr: 19.0, ssim: 0.42 },
+      attacked_image_base64: 'AAAA',
+      attack_metrics: { mse: 1.2, psnr: 47.3, ssim: 0.99 },
+      recovered_message: 'SecretRecovered',
+      decode_status: 'success',
+      error: '',
+      mode_used: 'robust',
+      ecc_stats: { corrected: 0, success: true },
+      ecc_success: true,
+      ber: 0.0,
+      channel_ber: 0.0,
+      channel_bit_errors: 0,
+      channel_total_bits: 160
+    })
+  };
+  global.fetch = async () => nextResponse;
+
+  await app.submitAttack();
+  assert.strictEqual(document.getElementById('attack-message-output').textContent, 'SecretRecovered');
+  assert.strictEqual(document.getElementById('attack-recovery-status').textContent, 'ROBUST RECOVERY OK');
+
+  // Second run: heavy JPEG compression destroys payload (HTTP 200 with decode_status='fail' and error string)
+  document.getElementById('attack-intensity').value = '10';
+  nextResponse = {
+    ok: true,
+    status: 200,
+    json: async () => ({
+      attacked_image_base64: 'BBBB',
+      attack_metrics: { mse: 48.0, psnr: 31.3, ssim: 0.88 },
       recovered_message: '',
       decode_status: 'fail',
       error: 'Payload header destroyed by attack.',
@@ -598,17 +641,36 @@ assert(document.getElementById('bench-verdict-banner').textContent.includes('WIN
       ecc_stats: { corrected: 0, success: false },
       ecc_success: false,
       ber: 1.0,
-      channel_ber: 0.31,
-      channel_bit_errors: 50,
+      channel_ber: 0.45,
+      channel_bit_errors: 72,
       channel_total_bits: 160
     })
-  });
+  };
+
   await app.submitAttack();
   assert(document.getElementById('attacked-preview-img').src, 'attacked image must render even when recovery fails');
+  const afterFailText = document.getElementById('attack-message-output').textContent;
+  assert(!afterFailText.includes('SecretRecovered'), 'Stale recovered message must be cleared on attack failure!');
+  assert(afterFailText.includes('Payload header destroyed by attack.'), 'Failure reason must be rendered!');
   assert.strictEqual(document.getElementById('attack-recovery-status').textContent, 'RECOVERY FAILED');
-  assert(document.getElementById('attack-message-output').textContent.includes('Payload header destroyed'));
+
+  // Third run: HTTP 500 error also clears previous text
+  nextResponse = {
+    ok: false,
+    status: 500,
+    json: async () => ({ error: 'Unable to process attack.' })
+  };
+  await app.submitAttack();
+  const afterHttpErrText = document.getElementById('attack-message-output').textContent;
+  assert(!afterHttpErrText.includes('SecretRecovered'));
+  assert(afterHttpErrText.includes('Unable to process attack.'));
+  assert.strictEqual(document.getElementById('attack-recovery-status').textContent, 'ERROR');
+
   console.log('NODE_FRONTEND_TESTS_OK');
-})().catch((err) => { console.error(err); process.exit(1); });
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
 """
         proc = subprocess.run(
             ["node", "-e", node_script],
