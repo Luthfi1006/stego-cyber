@@ -1187,6 +1187,33 @@ def _decrypt_payload(raw: bytes, key: str, mode: str) -> str:
     return security.decrypt(raw, key)
 
 
+def _assert_robust_roundtrip(stego: np.ndarray, payload: bytes, key: Optional[str]) -> None:
+    """Verify that *payload* can be recovered from the freshly written *stego*.
+
+    Robust (DCT+QIM) embedding can be silently wiped out by [0,255] clipping on
+    covers that mix pure black and pure white pixels inside the same DCT block
+    (line art, logos, sharp checkerboards, high-contrast graphics).  Without
+    this check ``encode`` returns a perfectly ordinary-looking PNG that can
+    never be decoded, so the failure only surfaces later as
+    "Valid hidden payload not found".  Reading the image back costs little and
+    turns that silent data loss into an explicit, actionable error.
+    """
+    try:
+        recovered, _ecc, meta = _robust_decode_with_meta(stego, seed_key=key)
+    except Exception as exc:  # noqa: BLE001 - any decode failure means unreadable
+        logger.debug("Robust self-check raised: %s", exc)
+        recovered, meta = b"", {"valid_header": False}
+
+    if not meta.get("valid_header") or recovered != payload:
+        raise ValueError(
+            "Robust mode could not reliably hide the payload in this cover image "
+            "(the written file failed its own decode self-check). This usually "
+            "happens with covers dominated by pure black/white or very "
+            "high-contrast areas such as line art, logos or sharp checkerboards. "
+            "Try LSB mode or a cover image with smoother tones."
+        )
+
+
 def encode(
     cover_bytes: bytes,
     message: str,
@@ -1215,6 +1242,8 @@ def encode(
             plaintext_sample=message,
             compressed=compressed,
         )
+        # Never report success for a stego image that cannot be decoded back.
+        _assert_robust_roundtrip(stego, payload, key)
         cap = capacity_robust(cover)
     else:
         stego, trace = lsb_encode(

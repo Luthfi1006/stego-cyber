@@ -419,6 +419,31 @@ class TestQAIndustrialHardening(unittest.TestCase):
             self.assertEqual(att["decode_status"], "success", f"JPEG 75 failed for fill={fill_val}")
             self.assertEqual(att["recovered_message"], "BorderHeaderOK")
 
+    def test_robust_encode_never_reports_success_for_undecodable_cover(self):
+        """Robust encode must not silently return a stego file that cannot be decoded.
+
+        Regression: covers dominated by pure black/white pixels (line art, sharp
+        checkerboards) used to lose the payload to [0,255] clipping while encode
+        still reported success. Encode must now either round-trip or raise.
+        """
+        grid = np.indices((256, 256)).sum(0) // 8 % 2 * 255
+        cover_bytes = engine._img_to_png_bytes(np.dstack([grid] * 3).astype(np.uint8))
+
+        try:
+            enc = engine.encode(cover_bytes, "CheckerPayload", mode="robust")
+        except ValueError as exc:
+            self.assertIn("Robust", str(exc))
+        else:
+            dec = engine.decode(base64.b64decode(enc["stego_image_base64"]), mode="robust")
+            self.assertEqual(dec["status"], "success")
+            self.assertEqual(dec["extracted_message"], "CheckerPayload")
+
+        # LSB remains the escape hatch for the same cover.
+        lsb = engine.encode(cover_bytes, "CheckerPayload", mode="lsb")
+        lsb_dec = engine.decode(base64.b64decode(lsb["stego_image_base64"]), mode="lsb")
+        self.assertEqual(lsb_dec["status"], "success")
+        self.assertEqual(lsb_dec["extracted_message"], "CheckerPayload")
+
     def test_run_attack_reports_pre_attack_baseline_errors(self):
         """run_attack must distinguish missing key, wrong key, and unencoded images."""
         img_io, _ = generate_image(256, 256)
