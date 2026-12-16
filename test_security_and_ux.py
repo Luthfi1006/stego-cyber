@@ -744,6 +744,33 @@ assert(document.getElementById('bench-verdict-banner').textContent.includes('WIN
   assert.strictEqual(baselineCalls, 1, 'Suite must stop on first call when baseline Stego-PNG is invalid');
   assert(!document.getElementById('attack-alert-box').classList.contains('hidden'), 'Baseline error alert must be visible');
 
+  // 8b. Regression: leaving the Robustness Lab / Stress-Test view must stop a run in
+  //     progress, otherwise the Stop button disappears and the test becomes unstoppable.
+  app.state.suiteRunning = true;
+  app.state.suiteAbortController = new AbortController();
+  const tabAc = app.state.suiteAbortController;
+  app.switchTab('encode');
+  assert.strictEqual(app.state.suiteRunning, false, 'switchTab must stop a running suite');
+  assert.strictEqual(tabAc.signal.aborted, true, 'switchTab must abort the in-flight request');
+
+  app.state.suiteRunning = true;
+  app.state.suiteAbortController = new AbortController();
+  const modeAc = app.state.suiteAbortController;
+  app.switchLabMode('single');
+  assert.strictEqual(app.state.suiteRunning, false, 'switchLabMode must stop a running suite');
+  assert.strictEqual(modeAc.signal.aborted, true, 'switchLabMode must abort the in-flight request');
+
+  // Staying inside the Robustness Lab / Stress-Test view must NOT stop the suite.
+  app.state.suiteRunning = true;
+  app.state.suiteAbortController = new AbortController();
+  const keepAc = app.state.suiteAbortController;
+  app.switchTab('robustness');
+  app.switchLabMode('suite');
+  assert.strictEqual(app.state.suiteRunning, true, 'Staying in the suite view must not stop the suite');
+  assert.strictEqual(keepAc.signal.aborted, false, 'Staying in the suite view must not abort the request');
+  app.state.suiteRunning = false;
+  app.state.suiteAbortController = null;
+
   // 9. Oversized (>8 MP) inline alert attaches a CSP-safe action button without inline handlers
   //    AND updateCapacityUI() preserves that button instead of wiping it out.
   let appendedBtn = null;

@@ -387,6 +387,11 @@ function showToast(message, type = 'info', title = '') {
 //  Tab Switching & Lab Mode Switching
 // ---------------------------------------------------------------------------
 function switchTab(tab) {
+  // Leaving the Robustness Lab hides the Stop button, so a running Auto
+  // Stress-Test would otherwise keep going with no way to stop it.
+  if (state.suiteRunning && tab !== 'robustness') {
+    stopStressSuite();
+  }
   state.activeTab = tab;
   document.querySelectorAll('.tab-content').forEach((el) => el.classList.add('hidden'));
   document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -428,6 +433,11 @@ function switchLabMode(mode) {
     state.labMode = mode;
   } else {
     state.labMode = 'single';
+  }
+  // Switching away from the Stress-Test view hides its controls; stop any run
+  // in progress so the user is never left with an unstoppable background test.
+  if (state.suiteRunning && state.labMode !== 'suite') {
+    stopStressSuite();
   }
   const isBench = state.labMode === 'benchmark';
   const isSuite = state.labMode === 'suite';
