@@ -17,6 +17,7 @@ const ALLOWED_IMAGE_TYPES = new Set([
 const state = {
   activeTab: 'dashboard',
   labMode: 'single',
+  theme: 'dark',
   encodeFile: null,
   decodeFile: null,
   bitplaneFile: null,
@@ -125,6 +126,47 @@ function refreshIcons() {
   if (typeof window !== 'undefined' && window.lucide && typeof window.lucide.createIcons === 'function') {
     window.lucide.createIcons();
   }
+}
+
+// ---------------------------------------------------------------------------
+//  Light / Dark Theme
+// ---------------------------------------------------------------------------
+const THEME_STORAGE_KEY = 'stegolab-theme';
+
+function applyTheme(theme) {
+  const next = theme === 'light' ? 'light' : 'dark';
+  state.theme = next;
+
+  const root = typeof document !== 'undefined' ? document.documentElement : null;
+  if (root) {
+    root.classList.toggle('dark', next === 'dark');
+    root.classList.toggle('light', next === 'light');
+  }
+
+  const sun = document.getElementById('theme-icon-sun');
+  const moon = document.getElementById('theme-icon-moon');
+  if (sun) sun.classList.toggle('hidden', next === 'light');
+  if (moon) moon.classList.toggle('hidden', next === 'dark');
+
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch (err) {
+    /* localStorage can be unavailable (private mode); theme still applies for this session */
+  }
+}
+
+function toggleTheme() {
+  applyTheme(state.theme === 'light' ? 'dark' : 'light');
+}
+
+function loadThemePreference() {
+  let saved = null;
+  try {
+    saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+  } catch (err) {
+    saved = null;
+  }
+  applyTheme(saved === 'light' ? 'light' : 'dark');
 }
 
 function setInlineAlert(boxId, level, title, message, action = null) {
@@ -2686,6 +2728,9 @@ function bindEvents() {
   const brandBtn = document.getElementById('brand-logo-btn');
   if (brandBtn) brandBtn.addEventListener('click', () => switchTab('dashboard'));
 
+  const themeBtn = document.getElementById('btn-theme-toggle');
+  if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
+
   ['dashboard', 'encode', 'decode', 'bitplanes', 'robustness'].forEach((tab) => {
     const btn = document.getElementById(`tab-btn-${tab}`);
     if (btn) btn.addEventListener('click', () => switchTab(tab));
@@ -2830,6 +2875,7 @@ function initApp() {
   initComparisonSlider();
   updateAttackSliders();
   handleMessageInput();
+  loadThemePreference();
   refreshIcons();
 }
 
@@ -2859,6 +2905,9 @@ if (typeof module !== 'undefined' && module.exports) {
     submitBitplanesFile,
     switchTab,
     switchLabMode,
+    applyTheme,
+    toggleTheme,
+    loadThemePreference,
     initApp,
   };
 }

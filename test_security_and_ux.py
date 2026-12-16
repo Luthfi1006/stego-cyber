@@ -533,6 +533,13 @@ app.state.isUniformColor = false;
 // 5. Test initApp, switchTab, switchLabMode, renderEncodeResult, renderBitplanes, renderAttackResult & renderBenchmarkResult
 assert.strictEqual(app.state.activeTab, 'dashboard');
 app.initApp();
+assert.strictEqual(app.state.theme, 'dark', 'Default theme must be dark');
+app.toggleTheme();
+assert.strictEqual(app.state.theme, 'light', 'toggleTheme must switch to light');
+assert(!document.getElementById('theme-icon-moon').classList.contains('hidden'), 'Moon icon must show in light mode');
+app.toggleTheme();
+assert.strictEqual(app.state.theme, 'dark', 'toggleTheme must switch back to dark');
+assert(!document.getElementById('theme-icon-sun').classList.contains('hidden'), 'Sun icon must show in dark mode');
 app.switchTab('robustness');
 app.switchLabMode('benchmark');
 assert.strictEqual(app.state.activeTab, 'robustness');

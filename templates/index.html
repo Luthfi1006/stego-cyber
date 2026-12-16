@@ -57,6 +57,156 @@
                         linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
       background-size: 32px 32px, 64px 64px, 64px 64px;
     }
+
+    /* =====================================================================
+       Light Theme  —  activated by html.light (toggled from the header button)
+       The whole app is authored dark-first, so light mode re-maps only the
+       neutral surface/text/border palette. Accent colours are darkened where
+       needed purely for readability on white. No layout or markup is changed.
+       ===================================================================== */
+    html.dark { color-scheme: dark; }
+    html.light { color-scheme: light; }
+
+    html.light body {
+      background-color: #eef2f7;
+      color: #1e293b;
+    }
+    html.light .cyber-grid-bg {
+      background-image: radial-gradient(rgba(14, 165, 233, 0.16) 1px, transparent 1px),
+                        linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+    }
+    html.light ::-webkit-scrollbar-track { background: #e2e8f0; }
+    html.light ::-webkit-scrollbar-thumb { background: #94a3b8; border: 1px solid #cbd5e1; }
+    html.light ::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
+
+    html.light .glass-panel {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 245, 249, 0.94) 100%);
+      border-color: rgba(148, 163, 184, 0.55);
+      box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.16), 0 0 20px -8px rgba(6, 182, 212, 0.08);
+    }
+    html.light .glass-panel:hover {
+      border-color: rgba(6, 182, 212, 0.55);
+      box-shadow: 0 14px 35px -12px rgba(15, 23, 42, 0.20), 0 0 25px -6px rgba(6, 182, 212, 0.16);
+    }
+    html.light .cyber-input {
+      background: rgba(255, 255, 255, 0.95);
+      border-color: rgba(148, 163, 184, 0.7);
+    }
+    html.light .cyber-input:focus { background: #ffffff; }
+
+    /* Neutral surfaces (recessed dark panels become white / light grey) */
+    html.light .bg-\[\#050812\] { background-color: #eef2f7; }
+    html.light .bg-\[\#070d19\]\/85 { background-color: rgba(255, 255, 255, 0.85); }
+    html.light .bg-\[\#070d19\]\/80 { background-color: rgba(255, 255, 255, 0.8); }
+    html.light .bg-black\/80 { background-color: rgba(15, 23, 42, 0.45); }
+
+    html.light .bg-slate-950 { background-color: #ffffff; }
+    html.light .bg-slate-950\/95 { background-color: rgba(255, 255, 255, 0.95); }
+    html.light .bg-slate-950\/90 { background-color: rgba(255, 255, 255, 0.92); }
+    html.light .bg-slate-950\/85 { background-color: rgba(255, 255, 255, 0.9); }
+    html.light .bg-slate-950\/80 { background-color: rgba(255, 255, 255, 0.88); }
+    html.light .bg-slate-950\/75 { background-color: rgba(255, 255, 255, 0.86); }
+    html.light .bg-slate-950\/70 { background-color: rgba(255, 255, 255, 0.84); }
+    html.light .bg-slate-950\/60 { background-color: rgba(241, 245, 249, 0.85); }
+    html.light .bg-slate-950\/50 { background-color: rgba(241, 245, 249, 0.8); }
+    html.light .bg-slate-950\/40 { background-color: rgba(226, 232, 240, 0.7); }
+
+    html.light .bg-slate-900 { background-color: #e2e8f0; }
+    html.light .bg-slate-900\/90 { background-color: rgba(241, 245, 249, 0.95); }
+    html.light .bg-slate-900\/70 { background-color: rgba(241, 245, 249, 0.9); }
+    html.light .bg-slate-800 { background-color: #e2e8f0; }
+    html.light .bg-slate-800\/80 { background-color: rgba(226, 232, 240, 0.8); }
+    html.light .bg-slate-700 { background-color: #cbd5e1; }
+
+    /* Deep accent tints (e.g. callout boxes) become light accent washes */
+    html.light .bg-cyan-950\/10 { background-color: rgba(6, 182, 212, 0.08); }
+    html.light .bg-cyan-950\/20 { background-color: rgba(6, 182, 212, 0.10); }
+    html.light .bg-cyan-950\/25 { background-color: rgba(6, 182, 212, 0.12); }
+    html.light .bg-cyan-950\/30 { background-color: rgba(6, 182, 212, 0.14); }
+    html.light .bg-cyan-950\/35 { background-color: rgba(6, 182, 212, 0.16); }
+    html.light .bg-cyan-950\/40 { background-color: rgba(6, 182, 212, 0.18); }
+    html.light .bg-cyan-950\/50 { background-color: rgba(6, 182, 212, 0.22); }
+    html.light .bg-emerald-950\/25 { background-color: rgba(16, 185, 129, 0.12); }
+    html.light .bg-emerald-950\/30 { background-color: rgba(16, 185, 129, 0.14); }
+    html.light .bg-emerald-950\/40 { background-color: rgba(16, 185, 129, 0.18); }
+    html.light .bg-amber-950\/15 { background-color: rgba(245, 158, 11, 0.10); }
+    html.light .bg-amber-950\/20 { background-color: rgba(245, 158, 11, 0.12); }
+    html.light .bg-amber-950\/25 { background-color: rgba(245, 158, 11, 0.14); }
+    html.light .bg-amber-950\/40 { background-color: rgba(245, 158, 11, 0.18); }
+    html.light .bg-rose-950\/10 { background-color: rgba(244, 63, 94, 0.08); }
+    html.light .bg-rose-950\/50 { background-color: rgba(244, 63, 94, 0.18); }
+
+    /* Borders & dividers */
+    html.light .border-slate-800 { border-color: #e2e8f0; }
+    html.light .border-slate-800\/80 { border-color: rgba(203, 213, 225, 0.85); }
+    html.light .border-slate-800\/60 { border-color: rgba(203, 213, 225, 0.7); }
+    html.light .border-slate-700 { border-color: #cbd5e1; }
+    html.light .border-slate-700\/80 { border-color: rgba(203, 213, 225, 0.8); }
+    html.light .divide-slate-800\/70 > :not([hidden]) ~ :not([hidden]) { border-color: #e2e8f0; }
+
+    /* Text */
+    html.light .text-white { color: #0f172a; }
+    html.light .text-slate-100 { color: #0f172a; }
+    html.light .text-slate-200 { color: #1e293b; }
+    html.light .text-slate-300 { color: #334155; }
+    html.light .text-slate-400 { color: #475569; }
+    html.light .text-slate-500 { color: #64748b; }
+    html.light .text-slate-600 { color: #94a3b8; }
+    html.light .placeholder-slate-500::placeholder { color: #94a3b8; }
+
+    /* Accent text darkened for contrast on a light background */
+    html.light .text-cyan-200 { color: #155e75; }
+    html.light .text-cyan-300 { color: #0e7490; }
+    html.light .text-cyan-400 { color: #0891b2; }
+    html.light .text-cyan-400\/90 { color: rgba(8, 145, 178, 0.9); }
+    html.light .text-cyan-500 { color: #0891b2; }
+    html.light .text-emerald-300 { color: #047857; }
+    html.light .text-emerald-400 { color: #059669; }
+    html.light .text-emerald-500 { color: #059669; }
+    html.light .text-rose-200 { color: #9f1239; }
+    html.light .text-rose-300 { color: #be123c; }
+    html.light .text-rose-400 { color: #e11d48; }
+    html.light .text-amber-200 { color: #92400e; }
+    html.light .text-amber-300 { color: #b45309; }
+    html.light .text-amber-400 { color: #d97706; }
+    html.light .text-amber-500 { color: #d97706; }
+    html.light .text-indigo-300 { color: #4338ca; }
+    html.light .text-indigo-400 { color: #4f46e5; }
+    html.light .text-violet-300 { color: #6d28d9; }
+    html.light .text-blue-300 { color: #1d4ed8; }
+
+    /* Gradient headings/logo: darken the gradient stops so clipped text stays legible */
+    html.light .from-cyan-400 {
+      --tw-gradient-from: #0891b2 var(--tw-gradient-from-position);
+      --tw-gradient-to: rgba(8, 145, 178, 0) var(--tw-gradient-to-position);
+      --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+    }
+    html.light .via-teal-300 {
+      --tw-gradient-to: rgba(13, 148, 136, 0) var(--tw-gradient-to-position);
+      --tw-gradient-stops: var(--tw-gradient-from), #0d9488 var(--tw-gradient-via-position), var(--tw-gradient-to);
+    }
+    html.light .to-blue-400 { --tw-gradient-to: #2563eb var(--tw-gradient-to-position); }
+    html.light .to-emerald-400 { --tw-gradient-to: #059669 var(--tw-gradient-to-position); }
+    html.light .via-blue-500 {
+      --tw-gradient-to: rgba(37, 99, 235, 0) var(--tw-gradient-to-position);
+      --tw-gradient-stops: var(--tw-gradient-from), #2563eb var(--tw-gradient-via-position), var(--tw-gradient-to);
+    }
+    html.light .to-indigo-600 { --tw-gradient-to: #4338ca var(--tw-gradient-to-position); }
+
+    /* Danger buttons keep white labels on their red fill */
+    html.light .cyber-btn-danger { color: #ffffff; }
+
+    /* Hover / focus variants mirror the neutral remap */
+    html.light .hover\:bg-slate-800:hover { background-color: #e2e8f0; }
+    html.light .hover\:bg-slate-900\/40:hover { background-color: rgba(15, 23, 42, 0.05); }
+    html.light .hover\:bg-slate-900\/60:hover { background-color: rgba(15, 23, 42, 0.06); }
+    html.light .hover\:border-slate-700:hover { border-color: #cbd5e1; }
+    html.light .hover\:text-slate-200:hover { color: #0f172a; }
+    html.light .hover\:text-rose-300:hover { color: #be123c; }
+    html.light .group:hover .group-hover\:text-cyan-300 { color: #0e7490; }
+    html.light .group:hover .group-hover\:text-cyan-400 { color: #0891b2; }
+    html.light .group:hover .group-hover\:text-rose-400 { color: #e11d48; }
   </style>
 </head>
 <body class="bg-[#050812] text-slate-100 min-h-screen font-sans antialiased flex flex-col selection:bg-cyan-500 selection:text-black cyber-grid-bg relative overflow-x-hidden">
@@ -84,7 +234,8 @@
         </div>
       </button>
 
-      <nav class="flex flex-wrap gap-1 sm:gap-1.5 bg-slate-950/80 p-1.5 rounded-2xl border border-slate-800/80 shadow-inner" aria-label="Navigasi Utama">
+      <div class="flex items-center justify-end gap-2.5 flex-1">
+        <nav class="flex flex-wrap gap-1 sm:gap-1.5 bg-slate-950/80 p-1.5 rounded-2xl border border-slate-800/80 shadow-inner" aria-label="Navigasi Utama">
         <button type="button" id="tab-btn-dashboard" class="tab-btn active px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 flex items-center space-x-2 bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm shadow-cyan-500/10">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
           <span>Dashboard</span>
@@ -106,6 +257,13 @@
           <span>Robustness Lab</span>
         </button>
       </nav>
+
+      <button type="button" id="btn-theme-toggle" title="Ganti tema terang/gelap" aria-label="Ganti tema terang/gelap"
+        class="p-2.5 rounded-xl text-xs font-mono font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 flex items-center justify-center transition-colors cursor-pointer">
+        <span id="theme-icon-sun"><i data-lucide="sun" class="w-4 h-4"></i></span>
+        <span id="theme-icon-moon" class="hidden"><i data-lucide="moon" class="w-4 h-4"></i></span>
+      </button>
+      </div>
     </div>
   </header>
 
